@@ -15,7 +15,7 @@ function tdm.HUDPaint_RoundLeft(white)
         if playsound then
             playsound = false
             --surface.PlaySound("snd_jack_hmcd_deathmatch.mp3")
-            lply:ScreenFade(SCREENFADE.IN,Color(0,0,0,220),0.5,4)
+            lply:ScreenFade(SCREENFADE.IN,Color(0,0,0,255),0.5,4)
         end
         
 

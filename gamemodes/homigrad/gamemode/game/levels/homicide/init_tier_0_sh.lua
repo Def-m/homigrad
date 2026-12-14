@@ -152,7 +152,7 @@ function homicide.HUDPaint_RoundLeft(white2)
         if playsound then
             playsound = false
             surface.PlaySound(roundSound[homicide.roundType])
-            lply:ScreenFade(SCREENFADE.IN,Color(0,0,0,220),0.5,4)
+            lply:ScreenFade(SCREENFADE.IN,Color(0,0,0,255),0.5,4)
         end
         
 

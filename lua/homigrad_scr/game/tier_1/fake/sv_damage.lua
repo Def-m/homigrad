@@ -256,11 +256,10 @@ hook.Add("EntityTakeDamage","ragdamage",function(ent,dmginfo) --урон по р
 		if dmginfo:GetDamageType() == DMG_CRUSH then
 			dmginfo:ScaleDamage(1 / 40 / 15)
 		end
-		--[[
+
 		ply:SetHealth(ply:Health() - dmginfo:GetDamage())
 
 		if ply:Health() <= 0 then ply:Kill() end
-		--]]
 
 		ply.overridedmg = true
 		ply:TakeDamageInfo(dmginfo)

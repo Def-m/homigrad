@@ -362,7 +362,7 @@ function CalcView(ply,vec,ang,fov,znear,zfar)
 	local eye = ply:GetAttachment(ply:LookupAttachment("eyes"))
 	local body = ply:LookupBone("ValveBiped.Bip01_Spine2")
 	
-	local tr, hullcheck, headm = hg.eyeTrace(lply) if not tr then return end
+	local tr, hullcheck, headm = hg.eyeTrace(lply)
 
 	if GetConVar("hg_bodycam"):GetInt() == 0 then
 		angEye = lply:EyeAngles()

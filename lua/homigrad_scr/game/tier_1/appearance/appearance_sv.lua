@@ -46,7 +46,7 @@ local function DoInvalid( ply )
 end
 
 function EasyAppearance.SetAppearance( ply )
-    if ply:GetInfo("hg_usecustommodel") == "true" then
+    if ply:GetInfo("hg_usecustommodel") == "false" then
         EasyAppearance.SendRequest( ply )
 
         if ply.bRandomAppearance then

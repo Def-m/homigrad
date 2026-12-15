@@ -373,6 +373,12 @@ local function ToggleMenu(toggle)
 		end)
 		ammoMenu:SetIcon("icon16/box.png")
 
+		local appearanceMenu = plyMenu:AddOption("appearance Menu",function()
+			LocalPlayer():ConCommand("hg_appearance_menu")
+			surface.PlaySound("ui/buttonclickrelease.wav")
+		end)
+		appearanceMenu:SetIcon("icon16/user_suit.png")
+
 		local plyModelMenu = plyMenu:AddOption("Player Model",function()
 			if validUserGroup[LocalPlayer():GetUserGroup()] then
 				RunConsoleCommand("playermodel_selector")

@@ -202,4 +202,4 @@ function juggernaut.GuiltLogic(ply,att,dmgInfo)
     return ply.roleT == att.roleT and 5 or 0
 end
 
-juggernaut.NoSelectRandom = true
+juggernaut.NoSelectRandom = false

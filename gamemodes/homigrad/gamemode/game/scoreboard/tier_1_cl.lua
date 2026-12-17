@@ -145,7 +145,7 @@ local function ToggleScoreboard(toggle)
 			draw.SimpleText("Status","HomigradFont",100,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			draw.SimpleText("Name","HomigradFont",w / 2,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 
-			draw.SimpleText("Harrison's Homigrad","HomigradFontLarge",w / 2,h / 2,Color(155,155,165,50),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+			draw.SimpleText("Chudigrad","HomigradFontLarge",w / 2,h / 2,Color(155,155,165,50),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			--draw.SimpleText("HOMIGRADED","HomigradFontLarge",w / 2,h / 2,Color(155,155,165,5),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			
 			draw.SimpleText("Role","HomigradFont",w - 300,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
@@ -311,16 +311,14 @@ local function ToggleScoreboard(toggle)
 				
 				--Table for usergroup names and corresponding display names and colors
 				local userGroupDisplay = {
-					owner = {name = "Owner", color = Color(0,242,255)},
+					owner = {name = "Owner/Co-Owner", color = Color(255,223,0)},
 					servermanager = {name = "Server Manager", color = Color(255, 25, 25)}, 
-					superadmin = {name = "Head Administrator", color = Color(255,223,0)},
-					admin = {name = "Administrator", color = Color(50, 255, 50)},
-					operator = {name = "Moderator", color = Color(75, 200, 75)},
-					tmod = {name = "Trial Mod", color = Color(75, 150, 70)},
-					sponsor = {name = "Sponsor", color = Color(77, 201, 255)},
-					supporterplus = {name = "Supporter+", color = Color(255, 159, 62)},
-					supporter = {name = "Supporter", color = Color(241, 196, 15)},
-					regular = {name = "Regular", color = Color(0,150,220)},
+					headadmin = {name = "Head Administrator", color = Color(51, 221, 255)},
+					thugmin = {name = "ThugMin", color = Color(255, 255, 255)},
+					superadmin = {name = "Super Admin", color = Color(92, 0, 230)},
+					admin = {name = "Administrator", color = Color(173, 90, 0)},
+					operator = {name = "Moderator", color = Color(255, 0, 128)},
+					vip = {name = "VIP", color = Color(255, 158, 207)},
 					user = {name = "User", color = Color(125, 125, 125)}
 				}
 

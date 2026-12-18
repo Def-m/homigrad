@@ -81,6 +81,9 @@ function hg.UnstuckPlayer(ply)
 end
 
 hook.Add("PlayerSpawn", "hg_spawnfix", function(ply)
+	-- getting up from a ragdoll also "spawns" the player: leave that alone
+	if PLYSPAWN_OVERRIDE then return end
+
 	ply.hg_SpawnTime = CurTime()
 
 	-- round code sets the spawn position right after Spawn(), so check a moment later.

@@ -31,6 +31,7 @@ if SERVER then
 
 	-- the weapon color gets reset from cl_weaponcolor on spawn / model change, so put it back
 	hook.Add("PlayerSpawn", "hg_physguncolor", function(ply)
+		if PLYSPAWN_OVERRIDE then return end -- getting up from a ragdoll
 		timer.Simple(0.5, function() hg.ApplyPhysgunColor(ply) end)
 	end)
 

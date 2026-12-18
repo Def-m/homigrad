@@ -729,12 +729,6 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 
 	local vel = self:GetVelocity() --+ (force or vector_origin) * 10
 
-	-- make sure the server has fresh bone positions for this model before copying them,
-	-- stale/unset bones put every limb in one spot and the ragdoll explodes into a ball
-	self:InvalidateBoneCache()
-	self:SetupBones()
-	local rootMatrix = self:GetBoneMatrix(0)
-
 	local phys_bone = nil
 	
 	if dmginfo then
@@ -748,11 +742,6 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 
 		local matrix = self:GetBoneMatrix(bone)
 
-		-- no usable bone data: keep the ragdoll's own pose there instead of collapsing it
-		if not matrix or (rootMatrix and bone ~= 0 and matrix:GetTranslation():DistToSqr(rootMatrix:GetTranslation()) < 0.01) then
-			matrix = nil
-		end
-
 		phys:SetMass(CustomWeight[rag:GetModel()] or IdealMassPlayer[rag:GetBoneName(bone)] or 65)
 		phys:SetVelocity(vel)
 
@@ -760,12 +749,10 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 			phys:ApplyForceOffset(dmginfo:GetDamageForce() * 10, dmginfo:GetDamagePosition())
 		end
 
-		if matrix then
-			phys:SetPos(matrix:GetTranslation())
-			phys:SetAngles(matrix:GetAngles())
-		end
+		phys:SetPos(matrix:GetTranslation())
+		phys:SetAngles(matrix:GetAngles())
 
-		if matrix and rag:GetBoneName(bone) == "ValveBiped.Bip01_Head1" then
+		if rag:GetBoneName(bone) == "ValveBiped.Bip01_Head1" then
 			local _,ang = LocalToWorld(vector_origin,Angle(-80,0,90),vector_origin,self:EyeAngles())
 			phys:SetAngles(ang)
 		end

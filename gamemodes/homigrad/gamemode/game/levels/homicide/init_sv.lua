@@ -118,12 +118,22 @@ local function makeCT(ply)
         ply:GiveAmmo(3,wep:GetPrimaryAmmoType())
         --AddNotificate( ply,"#rounds.innocentTaser")
     elseif homicide.roundType == 4 then
-        local wep = ply:Give("weapon_mateba")
-        wep:SetClip1(wep:GetMaxClip1())
-        ply:GiveAmmo(3,wep:GetPrimaryAmmoType())
+        homicide.GiveRevolver(ply)
         --AddNotificate( ply,"#rounds.innocentWildWest")
     else
     end
+end
+
+-- Wild West: everyone who isn't a traitor gets a loaded revolver
+function homicide.GiveRevolver(ply)
+    if not IsValid(ply) or not ply:Alive() then return end
+
+    local wep = ply:GetWeapon("weapon_mateba")
+    if not IsValid(wep) then wep = ply:Give("weapon_mateba") end
+    if not IsValid(wep) then return end
+
+    wep:SetClip1(wep:GetMaxClip1())
+    ply:GiveAmmo(3,wep:GetPrimaryAmmoType(),true)
 end
 
 COMMANDS.russian_roulette = {function(ply,args)
@@ -317,6 +327,21 @@ function homicide.StartRoundSV()
         if homicide.roundType <= 5 then
             makeCT(ply)
         end
+    end
+
+    -- Wild West: arm every innocent, not just the 10% "gunmen". Done a moment later too,
+    -- so nothing that strips/sets up weapons right after spawning can eat the revolver.
+    if homicide.roundType == 4 then
+        local function armInnocents()
+            if homicide.roundType ~= 4 then return end
+            for _,ply in pairs(PlayersInGame()) do
+                if not ply.roleT then homicide.GiveRevolver(ply) end
+            end
+        end
+
+        armInnocents()
+        timer.Simple(0.5,armInnocents)
+        timer.Simple(2,armInnocents)
     end
 
     timer.Simple(0,function()

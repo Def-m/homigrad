@@ -163,6 +163,8 @@ function homicide.HUDPaint_RoundLeft(white2)
             end
         elseif lply.roleCT then 
             draw.DrawText( DescCT[homicide.roundType] or "...", "HomigradRoundFont", ScrW() / 2, ScrH() / 1.2, Color( color.r,color.g,color.b,math.Clamp(startRound,0,1) * 255 ), TEXT_ALIGN_CENTER )
+        elseif roundType == 4 then --wildwest innocent
+            draw.DrawText( "You have been given a revolver. Find the Traitor(s), and kill them to win!", "HomigradRoundFont", ScrW() / 2, ScrH() / 1.2, Color( color.r,color.g,color.b,math.Clamp(startRound,0,1) * 255 ), TEXT_ALIGN_CENTER )
         else
             draw.DrawText( "Find the Traitor(s), and kill them to win!", "HomigradRoundFont", ScrW() / 2, ScrH() / 1.2, Color( color.r,color.g,color.b,math.Clamp(startRound,0,1) * 255 ), TEXT_ALIGN_CENTER )
         end

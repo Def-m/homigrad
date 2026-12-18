@@ -108,9 +108,6 @@ local function ResetOrganism(t)
 
 	if isnumber(t.adrenaline) then t.adrenaline = 0 end
 
-	t.hg_Brain = 0
-	t:SetNWFloat("hg_Brain", 0)
-
 	t:SetHealth(t:GetMaxHealth())
 	t:SetDSP(0)
 	t:ConCommand("soundfade 0 1")
@@ -239,48 +236,11 @@ if SERVER then
 		end)
 	end
 
-	---------------------------------------------------------------------------
-	-- Vomit (homigrad has no stomach, so this is visual + a stamina/pain hit)
-	---------------------------------------------------------------------------
+	-- Vomit: runs the player's own "vomit" command
 
 	function hg.Vomit(ply)
 		if not IsValid(ply) or not ply:Alive() then return end
-
-		local body = BodyOf(ply)
-		ply:ChatPrint("You throw up.")
-		ply:ViewPunch(Angle(12, 0, 0))
-		ply.stamina = math.max((ply.stamina or 100) - 30, 0)
-		ply.pain = (ply.pain or 0) + 10
-
-		body:EmitSound("npc/barnacle/barnacle_digesting" .. math.random(1, 2) .. ".wav", 70, 110)
-
-		local n = 0
-		timer.Create("hg_vomit" .. ply:EntIndex(), 0.12, 14, function()
-			if not IsValid(ply) then return end
-			n = n + 1
-			local b = BodyOf(ply)
-			local origin = HeadPos(b)
-			local fwd = b == ply and ply:EyeAngles():Forward() or b:GetAngles():Forward()
-
-			local ed = EffectData()
-			ed:SetOrigin(origin + fwd * 4)
-			ed:SetNormal((fwd + Vector(0, 0, -0.6)):GetNormalized())
-			ed:SetColor(BLOOD_COLOR_YELLOW)
-			ed:SetScale(6)
-			ed:SetMagnitude(4)
-			ed:SetFlags(3)
-			util.Effect("bloodspray", ed, true, true)
-
-			if n % 3 == 0 then
-				local tr = util.TraceLine({
-					start = origin,
-					endpos = origin + fwd * 40 + Vector(math.Rand(-8, 8), math.Rand(-8, 8), -120),
-					filter = {ply, b}
-				})
-				if tr.Hit then util.Decal("BeerSplash", tr.HitPos + tr.HitNormal, tr.HitPos - tr.HitNormal) end
-				b:EmitSound("ambient/water/water_spray" .. math.random(1, 3) .. ".wav", 60, math.random(90, 110), 0.5)
-			end
-		end)
+		ply:ConCommand("vomit")
 	end
 
 	---------------------------------------------------------------------------
@@ -331,119 +291,27 @@ if SERVER then
 	end
 
 	---------------------------------------------------------------------------
-	-- Snatch (like Z-City's bot_fear): the victim is knocked down and dragged
-	-- away from everyone; once no living player can see them, they vanish.
+	-- Snatch: Z-City's bot_fear, see entities/entities/hg_bot_fear.lua
 	---------------------------------------------------------------------------
-
-	local snatched = {}
 
 	function hg.Snatch(ply)
-		if not IsValid(ply) or not ply:Alive() then return end
+		if not IsValid(ply) or not ply:Alive() or IsValid(ply.hg_Snatched) then return end
 
-		if not IsValid(ply.FakeRagdoll) and Faking then Faking(ply) end
+		local fear = ents.Create("hg_bot_fear")
+		if not IsValid(fear) then return end
 
-		ply.hg_Snatched = {start = CurTime(), dir = VectorRand(), nextCheck = CurTime() + 2}
-		ply.hg_Snatched.dir.z = 0
-		ply.hg_Snatched.dir:Normalize()
-		snatched[ply] = true
-
-		BodyOf(ply):EmitSound("npc/stalker/go_alert2a.wav", 75, 70)
+		fear.Victim = ply
+		fear:Spawn()
+		ply.hg_Snatched = fear
 	end
 
+	-- can't get up while being dragged
 	hook.Add("Fake Up", "hg_adminprops_snatch", function(ply)
-		if ply.hg_Snatched then return false end
-	end)
-
-	local function AwayDirection(ply, pos)
-		local dir = Vector(0, 0, 0)
-		for _, other in player.Iterator() do
-			if other == ply or not other:Alive() or other:Team() == 1002 then continue end
-			local diff = pos - other:GetPos()
-			local dist = math.max(diff:Length(), 50)
-			diff.z = 0
-			dir:Add(diff:GetNormalized() * (1000 / dist))
-		end
-		dir.z = 0
-		return dir:IsZero() and nil or dir:GetNormalized()
-	end
-
-	local function VisibleToAnyone(ply, pos, rag)
-		for _, other in player.Iterator() do
-			if other == ply or not other:Alive() or other:Team() == 1002 then continue end
-			local eye = other:EyePos()
-			if eye:DistToSqr(pos) > 4000 * 4000 then continue end
-
-			local tr = util.TraceLine({start = eye, endpos = pos, mask = MASK_SOLID_BRUSHONLY})
-			if not tr.Hit then return true end
-		end
-		return false
-	end
-
-	hook.Add("Think", "hg_adminprops_snatch", function()
-		for ply in pairs(snatched) do
-			local data = IsValid(ply) and ply.hg_Snatched
-			if not data or not ply:Alive() then
-				snatched[ply] = nil
-				if IsValid(ply) then ply.hg_Snatched = nil end
-				continue
-			end
-
-			local rag = ply.FakeRagdoll
-			if not IsValid(rag) then
-				if CurTime() - data.start > 5 then
-					snatched[ply] = nil
-					hg.RemoveWithoutTrace(ply)
-				elseif Faking and (data.nextFake or 0) < CurTime() then
-					data.nextFake = CurTime() + 0.5
-					Faking(ply)
-				end
-				continue
-			end
-
-			local headBone = rag:LookupBone("ValveBiped.Bip01_Head1")
-			local headPhys = headBone and rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(headBone))
-			if not IsValid(headPhys) then headPhys = rag:GetPhysicsObject() end
-			if not IsValid(headPhys) then continue end
-
-			local pos = headPhys:GetPos()
-
-			local away = AwayDirection(ply, pos)
-			if away then data.dir = LerpVector(0.05, data.dir, away):GetNormalized() end
-
-			-- steer around walls
-			local tr = util.TraceHull({
-				start = pos, endpos = pos + data.dir * 48,
-				mins = Vector(-6, -6, -6), maxs = Vector(6, 6, 6),
-				filter = {ply, rag}, mask = MASK_SOLID_BRUSHONLY
-			})
-			if tr.Hit then
-				local a = data.dir:Angle()
-				a:RotateAroundAxis(Vector(0, 0, 1), math.random(0, 1) == 1 and 90 or -90)
-				data.dir = a:Forward()
-				data.dir.z = 0
-			end
-
-			local vel = data.dir * 220
-			vel.z = 40
-			headPhys:SetVelocity(vel)
-			local pelvis = rag:GetPhysicsObjectNum(0)
-			if IsValid(pelvis) then pelvis:AddVelocity(data.dir * 15) end
-
-			ply.pain = math.max(ply.pain or 0, 60)
-
-			if CurTime() >= data.nextCheck then
-				data.nextCheck = CurTime() + 1
-
-				if not VisibleToAnyone(ply, pos, rag) or CurTime() - data.start > 30 then
-					snatched[ply] = nil
-					hg.RemoveWithoutTrace(ply)
-				end
-			end
-		end
+		if IsValid(ply.hg_Snatched) then return false end
 	end)
 
 	---------------------------------------------------------------------------
-	-- Lobotomy effects + limb state for the Break Limb menu
+	-- Limb state for the Break Limb menu
 	---------------------------------------------------------------------------
 
 	local nextLimb = 0
@@ -463,25 +331,13 @@ if SERVER then
 			if ply.brokenspine then bits = bits + 32 end
 			if ply:GetNWInt("hg_BrokenLimbs", 0) ~= bits then ply:SetNWInt("hg_BrokenLimbs", bits) end
 
-			local brain = ply.hg_Brain or 0
-			if brain > 0 then
-				if math.random() < brain * 0.6 then
-					ply:ViewPunch(Angle(math.Rand(-1, 1), math.Rand(-1, 1), math.Rand(-1, 1)) * brain * 12)
-				end
-				if brain >= 0.5 and math.random() < (brain - 0.4) * 0.04 and not IsValid(ply.FakeRagdoll) and Faking then
-					ply:ChatPrint("Your legs stop listening to you.")
-					Faking(ply)
-				end
-			end
 		end
 	end)
 
 	hook.Add("PlayerSpawn", "hg_adminprops_reset", function(ply)
 		if PLYSPAWN_OVERRIDE then return end
-		ply.hg_Brain = 0
-		ply:SetNWFloat("hg_Brain", 0)
+		if IsValid(ply.hg_Snatched) then ply.hg_Snatched:Remove() end
 		ply.hg_Snatched = nil
-		snatched[ply] = nil
 	end)
 
 	-- Remember who a dead body belonged to (homigrad clears RagdollController on death)
@@ -495,23 +351,6 @@ if SERVER then
 
 end
 
-if CLIENT then
-	hook.Add("RenderScreenspaceEffects", "hg_adminprops_brain", function()
-		local ply = LocalPlayer()
-		if not IsValid(ply) or not ply:Alive() then return end
-		local brain = ply:GetNWFloat("hg_Brain", 0)
-		if brain <= 0 then return end
-
-		DrawMotionBlur(0.1, math.min(brain * 1.2, 0.9), 0.01)
-		DrawColorModify({
-			["$pp_colour_addr"] = 0, ["$pp_colour_addg"] = 0, ["$pp_colour_addb"] = 0,
-			["$pp_colour_brightness"] = 0,
-			["$pp_colour_contrast"] = 1,
-			["$pp_colour_colour"] = 1 - brain * 0.7,
-			["$pp_colour_mulr"] = 0, ["$pp_colour_mulg"] = 0, ["$pp_colour_mulb"] = 0
-		})
-	end)
-end
 
 
 -------------------------------------------------------------------------------
@@ -796,33 +635,6 @@ properties.Add("vomit", {
 
 		if hg.Vomit then hg.Vomit(ent) end
 		Log(ply, "made " .. ent:Nick() .. " vomit")
-	end
-})
-
-properties.Add("lobotomize", {
-	MenuLabel = "Lobotomize",
-	Order = 10,
-	MenuIcon = "icon16/brick.png",
-
-	Filter = check,
-	Action = SimpleSend,
-	Receive = function(self, length, ply)
-		local ent = net.ReadEntity()
-		if not self:Filter(ent, ply) then return end
-		ent = RagdollOwner(ent)
-
-		local brain = math.min((ent.hg_Brain or 0) + 0.05, 1)
-		ent.hg_Brain = brain
-		ent:SetNWFloat("hg_Brain", brain)
-
-		local bodyEnt = IsValid(ent.FakeRagdoll) and ent.FakeRagdoll or ent
-		bodyEnt:EmitSound("physics/flesh/flesh_squishy_impact_hard" .. math.random(1, 4) .. ".wav", 60, 90)
-		ent:ViewPunch(Angle(math.Rand(-6, 6), math.Rand(-6, 6), math.Rand(-10, 10)))
-
-		ply:ChatPrint(ent:Nick() .. "'s brain damage is now " .. math.Round(brain * 100) .. "%")
-		Log(ply, "lobotomized " .. ent:Nick() .. " (" .. math.Round(brain * 100) .. "%)")
-
-		if brain >= 1 then ent:Kill() end
 	end
 })
 

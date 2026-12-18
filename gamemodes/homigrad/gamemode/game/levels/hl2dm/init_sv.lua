@@ -42,9 +42,7 @@ function hl2dm.PlayerSpawn2(ply,teamID)
 
     ply:SetPlayerColor(color:ToVector())
 
-	if ply:IsUserGroup("sponsor") or ply:IsUserGroup("supporterplus") then
-		ply:Give("weapon_vape")
-	end
+	if hg.GiveVape then hg.GiveVape(ply) end -- sponsors get the Juicy (fruity) vape
 
 	for i,weapon in pairs(teamTbl.weapons) do ply:Give(weapon) end
 
@@ -75,4 +73,4 @@ function hl2dm.PlayerCanJoinTeam(ply,teamID)
 end
 
 function hl2dm.ShouldSpawnLoot() return false end
-function hl2dm.PlayerDeath(ply,inf,att) return false end
+function hl2dm.PlayerDeath(ply,inf,att) return false end

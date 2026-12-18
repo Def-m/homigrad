@@ -729,6 +729,12 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 
 	local vel = self:GetVelocity() --+ (force or vector_origin) * 10
 
+	-- make sure the server has fresh bone positions for this model before copying them,
+	-- stale/unset bones put every limb in one spot and the ragdoll explodes into a ball
+	self:InvalidateBoneCache()
+	self:SetupBones()
+	local rootMatrix = self:GetBoneMatrix(0)
+
 	local phys_bone = nil
 	
 	if dmginfo then
@@ -742,6 +748,11 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 
 		local matrix = self:GetBoneMatrix(bone)
 
+		-- no usable bone data: keep the ragdoll's own pose there instead of collapsing it
+		if not matrix or (rootMatrix and bone ~= 0 and matrix:GetTranslation():DistToSqr(rootMatrix:GetTranslation()) < 0.01) then
+			matrix = nil
+		end
+
 		phys:SetMass(CustomWeight[rag:GetModel()] or IdealMassPlayer[rag:GetBoneName(bone)] or 65)
 		phys:SetVelocity(vel)
 
@@ -749,10 +760,12 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 			phys:ApplyForceOffset(dmginfo:GetDamageForce() * 10, dmginfo:GetDamagePosition())
 		end
 
-		phys:SetPos(matrix:GetTranslation())
-		phys:SetAngles(matrix:GetAngles())
+		if matrix then
+			phys:SetPos(matrix:GetTranslation())
+			phys:SetAngles(matrix:GetAngles())
+		end
 
-		if rag:GetBoneName(bone) == "ValveBiped.Bip01_Head1" then
+		if matrix and rag:GetBoneName(bone) == "ValveBiped.Bip01_Head1" then
 			local _,ang = LocalToWorld(vector_origin,Angle(-80,0,90),vector_origin,self:EyeAngles())
 			phys:SetAngles(ang)
 		end
@@ -892,13 +905,7 @@ local CurTime = CurTime
 hook.Add("StartCommand","asdfgghh",function(ply,cmd)
 	local rag = ply:GetNWEntity("Ragdoll")
 	if (ply.GotUp or 0) - CurTime() > -0.1 and not IsValid(rag) then cmd:AddKey(IN_DUCK) end
-	if IsValid(rag) then
-		-- remember Ctrl before eating it, it curls the legs up while ragdolled
-		ply.hg_RagCurl = cmd:KeyDown(IN_DUCK)
-		cmd:RemoveKey(IN_DUCK)
-	else
-		ply.hg_RagCurl = nil
-	end
+	if IsValid(rag) then cmd:RemoveKey(IN_DUCK) end
 end)
 
 local dvec = Vector(0,0,0)
@@ -1312,75 +1319,6 @@ hook.Add("Player Think","FakeControl",function(ply,time) --управление 
 			end
 		end
 	end
-end)
-
--- Hold Ctrl while ragdolled: pull the knees up to the chest (like Z-City).
--- Only rotates the leg pieces (no pushing them to a position), so it can't move/launch the body.
-local function RotateTo(phys, dir, dt)
-	if not IsValid(phys) then return end
-
-	local ang = phys:GetAngles()
-	local fwd = ang:Forward()          -- ValveBiped limb bones point down the limb
-	local axis = fwd:Cross(dir)
-	local len = axis:Length()
-	if len < 0.001 then return end
-
-	local deg = math.deg(math.asin(math.Clamp(len, -1, 1)))
-	if fwd:Dot(dir) < 0 then deg = 180 - deg end
-
-	local target = Angle(ang.p, ang.y, ang.r)
-	target:RotateAroundAxis(axis / len, deg)
-
-	phys:Wake()
-	phys:ComputeShadowControl({
-		secondstoarrive = 0.25,
-		pos = phys:GetPos(),
-		angle = target,
-		maxangular = 300,
-		maxangulardamp = 25,
-		maxspeed = 0,
-		maxspeeddamp = 0,
-		teleportdistance = 0,
-		deltatime = dt,
-	})
-end
-
-local function CurlLeg(rag, thighName, calfName, up, front, dt)
-	local thighBone, calfBone = rag:LookupBone(thighName), rag:LookupBone(calfName)
-	if not thighBone or not calfBone then return end
-
-	local thigh = rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(thighBone))
-	local calf = rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(calfBone))
-
-	-- thigh toward the chest, shin folded back toward the backside
-	RotateTo(thigh, (front * 0.85 + up * 0.5):GetNormalized(), dt)
-	RotateTo(calf, (front * -0.45 + up * -0.9):GetNormalized(), dt)
-end
-
-hook.Add("Player Think","hg_RagdollCurlLegs",function(ply,time)
-	if not ply.hg_RagCurl or not ply:Alive() or ply.unconscious then return end
-	if timer.Exists("StunTime"..ply:EntIndex()) then return end
-
-	local rag = ply:GetNWEntity("Ragdoll")
-	if not IsValid(rag) or rag ~= ply.FakeRagdoll then return end
-
-	local pelvisBone = rag:LookupBone("ValveBiped.Bip01_Pelvis")
-	local spineBone = rag:LookupBone("ValveBiped.Bip01_Spine2")
-	local lThigh, rThigh = rag:LookupBone("ValveBiped.Bip01_L_Thigh"), rag:LookupBone("ValveBiped.Bip01_R_Thigh")
-	if not pelvisBone or not spineBone or not lThigh or not rThigh then return end
-
-	local pelvisPos = rag:GetBonePosition(pelvisBone)
-	local spinePos = rag:GetBonePosition(spineBone)
-	local lPos, rPos = rag:GetBonePosition(lThigh), rag:GetBonePosition(rThigh)
-	if not pelvisPos or not spinePos or not lPos or not rPos then return end
-
-	local up = (spinePos - pelvisPos):GetNormalized()   -- along the torso
-	local right = (rPos - lPos):GetNormalized()        -- hip to hip
-	local front = up:Cross(right):GetNormalized()       -- belly side
-
-	local dt = FrameTime()
-	CurlLeg(rag, "ValveBiped.Bip01_L_Thigh", "ValveBiped.Bip01_L_Calf", up, front, dt)
-	CurlLeg(rag, "ValveBiped.Bip01_R_Thigh", "ValveBiped.Bip01_R_Calf", up, front, dt)
 end)
 
 hook.Add("Player Think","VelocityPlayerFallOnPlayerCheck",function(ply,time)

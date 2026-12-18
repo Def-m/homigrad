@@ -27,7 +27,7 @@ local playermodelGroups = {
     owner = true,
 }
 
--- Playermodels that only admins (and above) may use. Names as player_manager knows them.
+-- Playermodels that only superadmins (and above) may use. Names as player_manager knows them.
 local playermodelBlacklist = {
     "combine", "zombiefast", "charple", "stripped", "kleiner", "combineelite", "combineprison",
     "police", "policefem", "zombie", "gman", "Doot Doot Skelly", "JMod_HazMat", "zombine",
@@ -48,16 +48,30 @@ local blacklistedNames = {}
 for _, name in ipairs( playermodelBlacklist ) do blacklistedNames[ string.lower( name ) ] = true end
 hg.PlayermodelBlacklist = playermodelBlacklist
 
--- name and/or path; admins and above ignore the blacklist
-function hg.IsPlayermodelBlacklisted( name, path, ply )
-    if IsValid( ply ) and ply:IsAdmin() then return false end
+-- blacklisted models that admins (not just superadmins) may use
+local adminAllowed = {
+    gman = true,
+}
+hg.PlayermodelAdminAllowed = adminAllowed
 
-    if isstring( name ) and blacklistedNames[ string.lower( name ) ] then return true end
+-- name and/or path; superadmins and above ignore the blacklist
+function hg.IsPlayermodelBlacklisted( name, path, ply )
+    if IsValid( ply ) and ply:IsSuperAdmin() then return false end
+    local isAdmin = IsValid( ply ) and ply:IsAdmin()
+
+    local function blocked( n )
+        n = string.lower( n )
+        if not blacklistedNames[ n ] then return false end
+        if isAdmin and adminAllowed[ n ] then return false end
+        return true
+    end
+
+    if isstring( name ) and blocked( name ) then return true end
 
     if isstring( path ) then
         path = string.lower( path )
         for n, p in pairs( player_manager.AllValidModels() ) do
-            if string.lower( p ) == path and blacklistedNames[ string.lower( n ) ] then return true end
+            if string.lower( p ) == path and blocked( n ) then return true end
         end
     end
 

@@ -304,9 +304,7 @@ function homicide.StartRoundSV()
             makeCT(ply)
         end
 
-        if ply:IsUserGroup("sponsor") or ply:IsUserGroup("supporterplus") then
-            ply:Give("weapon_vape")
-        end
+        if hg.GiveVape then hg.GiveVape(ply) end -- sponsors get the Juicy (fruity) vape
     end)
 
     local players = PlayersInGame()

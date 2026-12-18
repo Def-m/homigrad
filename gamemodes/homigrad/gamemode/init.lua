@@ -100,9 +100,7 @@ function GM:PlayerSpawn(ply)
 
 	ply:Give("weapon_hands")
 	
-	if ply:IsUserGroup("sponsor") or ply:IsUserGroup("supporterplus") then
-		ply:Give("weapon_vape")
-	end
+	if hg.GiveVape then hg.GiveVape(ply) end -- sponsors get the Juicy (fruity) vape
 	
 	-- actually terrible code, but we need it for the time being to make sure that players who havent donated aren't reaping the benefits.
 	-- We can remove this line of code in late Jan / early feb
@@ -364,4 +362,4 @@ end)
 	if ( bMakeSuitable ) then return true end
 	if ( Blockers > 0 ) then return false end
 	return true
-end*/
+end*/

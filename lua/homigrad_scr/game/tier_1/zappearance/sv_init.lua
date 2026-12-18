@@ -190,10 +190,14 @@ function ApplyAppearanceRagdoll(ent, ply)
     ent:SetNWString("ZA_Model", ply:GetNWString("ZA_Model", ""))
     ent:SetNWVector("PlayerColor", ply:GetNWVector("PlayerColor", Vector(1, 1, 1)))
 
-    -- clothes and face live on submaterials, which ragdolls don't inherit
-    for i = 0, #ply:GetMaterials() - 1 do
-        local sub = ply:GetSubMaterial(i)
-        if sub ~= "" then ent:SetSubMaterial(i, sub) end
+    -- clothes and face live on submaterials, which ragdolls don't inherit.
+    -- Only when the appearance is actually on this model: a class model (combine, police...)
+    -- would get citizen clothes slapped on the wrong slots.
+    if APmodule.AppearanceMatches(ply) and ent:GetModel() == ply:GetModel() then
+        for i = 0, #ply:GetMaterials() - 1 do
+            local sub = ply:GetSubMaterial(i)
+            if sub ~= "" then ent:SetSubMaterial(i, sub) end
+        end
     end
 
     for i = 0, ply:GetNumBodyGroups() - 1 do

@@ -183,7 +183,7 @@ local function UpdatePlayerModel( ply )
 
 		-- homigrad: blacklisted models are admin-only
 		if hg and hg.IsPlayermodelBlacklisted and hg.IsPlayermodelBlacklisted( mdlname, mdlpath, ply ) then
-			ply:ChatPrint( "That playermodel is admin-only." )
+			ply:ChatPrint( "That playermodel is superadmin-only." )
 			return
 		end
 		
@@ -667,8 +667,10 @@ function Menu.Setup()
 				end
 				
 				local function IsBlacklisted(name)
-					-- admins and above can use every model
-					if LocalPlayer():IsAdmin() then return false end
+					-- superadmins and above can use every model
+					if LocalPlayer():IsSuperAdmin() then return false end
+					-- a few blacklisted models are allowed for admins (gman)
+					if LocalPlayer():IsAdmin() and hg and hg.PlayermodelAdminAllowed and hg.PlayermodelAdminAllowed[string.lower(name)] then return false end
 					for _, blacklistedModel in pairs(ModelBlacklist) do
 						if name == blacklistedModel then
 							return true

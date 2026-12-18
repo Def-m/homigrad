@@ -139,9 +139,7 @@ function hideandseek.PlayerSpawn(ply,teamID)
 	if math.random(1,5) == 5 then ply:Give("med_band_big") end
 	if math.random(1,8) == 8 then ply:Give("morphine") end
 
-	if ply:IsUserGroup("sponsor") or ply:IsUserGroup("supporterplus") then
-		ply:Give("weapon_vape")
-	end
+	if hg.GiveVape then hg.GiveVape(ply) end -- sponsors get the Juicy (fruity) vape
 
 	local r = math.random(1,3)
 	ply:Give(r == 1 and "food_fishcan" or r == 2 and "food_spongebob_home" or r == 3 and "food_lays")
@@ -230,4 +228,4 @@ function hideandseek.PlayerDeath(ply,inf,att) return false end
 
 function hideandseek.GuiltLogic(ply,att,dmgInfo)
 	if att.isContr and ply:Team() == 2 then return dmgInfo:GetDamage() * 3 end
-end
+end

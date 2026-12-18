@@ -142,9 +142,7 @@ function zombie.PlayerSpawn2(ply,teamID)
 	if math.random(1,5) == 5 then ply:Give("med_band_big") end
 	if math.random(1,8) == 8 then ply:Give("morphine") end
 
-	if ply:IsUserGroup("sponsor") or ply:IsUserGroup("supporterplus") then
-		ply:Give("weapon_vape")
-	end
+	if hg.GiveVape then hg.GiveVape(ply) end -- sponsors get the Juicy (fruity) vape
 	
 	if math.random(1,5) == 5 then ply:Give("weapon_bat") end
 
@@ -252,4 +250,4 @@ hook.Add( "Think", "NPCAutoSeekPlayer", function()
 			end
 		end
 	end
-end )
+end )

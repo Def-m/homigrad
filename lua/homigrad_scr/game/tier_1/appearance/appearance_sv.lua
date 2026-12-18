@@ -67,8 +67,8 @@ local function ApplyPlayermodel( ply )
 
     mdl = string.lower( mdl )
 
-    -- non-admins may only use real, registered playermodels (no NPC models or made-up paths)
-    if not ply:IsAdmin() then
+    -- below superadmin you may only use real, registered playermodels (no NPC models or made-up paths)
+    if not ply:IsSuperAdmin() then
         local registered = false
         for _, p in pairs( player_manager.AllValidModels() ) do
             if string.lower( p ) == mdl then registered = true break end
@@ -80,7 +80,7 @@ local function ApplyPlayermodel( ply )
     end
 
     if hg.IsPlayermodelBlacklisted( nil, mdl, ply ) then
-        ply:ChatPrint( "That playermodel is admin-only, using your normal appearance." )
+        ply:ChatPrint( "That playermodel is superadmin-only, using your normal appearance." )
         return false
     end
     if not util.IsValidModel( mdl ) then

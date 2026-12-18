@@ -15,6 +15,25 @@ function CLASS.On(self)
     if CLIENT then return end
 
     self:SetModel("models/player/combine_soldier.mdl")
+
+    -- the citizen appearance (clothes on submaterial slots, bodygroups, hats) was put on
+    -- before this; on the combine model that turns into a mess, on the ragdoll too
+    local function CleanModel()
+        self:SetSubMaterial()
+        self:SetMaterial("")
+        self:SetSkin(0)
+        self:SetBodyGroups("00000000000000000000")
+        if hg and hg.Appearance and hg.Appearance.Clear then hg.Appearance.Clear(self) end
+        self:SetNWString("EA_Attachments", "")
+    end
+    CleanModel()
+
+    -- again next tick, in case the mode's spawn appearance code runs after us
+    timer.Simple(0, function()
+        if not IsValid(self) or not self.isCombine then return end
+        if self:GetModel() ~= "models/player/combine_soldier.mdl" then self:SetModel("models/player/combine_soldier.mdl") end
+        CleanModel()
+    end)
     self:SetWalkSpeed(250)
     self:SetRunSpeed(350)
 

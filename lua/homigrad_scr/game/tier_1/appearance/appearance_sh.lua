@@ -26,6 +26,43 @@ local playermodelGroups = {
     owner = true,
 }
 
+-- Playermodels that only admins (and above) may use. Names as player_manager knows them.
+local playermodelBlacklist = {
+    "combine", "zombiefast", "charple", "stripped", "kleiner", "combineelite", "combineprison",
+    "police", "policefem", "zombie", "gman", "Doot Doot Skelly", "JMod_HazMat", "zombine",
+    "skeleton", "Creeper Girl",
+    "EC Female_01_b", "EC Female_02_b", "EC Female_03_b", "EC Female_04_b", "EC Female_05_b", "EC Female_06_b", "EC Female_07_b",
+}
+for i = 1, 11 do playermodelBlacklist[#playermodelBlacklist + 1] = string.format("EC Male_%02d", i) end
+for i = 1, 7 do playermodelBlacklist[#playermodelBlacklist + 1] = string.format("EC Female_%02d", i) end
+for i = 1, 41 do
+    playermodelBlacklist[#playermodelBlacklist + 1] = "Citizen_male" .. i
+    playermodelBlacklist[#playermodelBlacklist + 1] = "Cool_Citizen_male" .. i
+end
+for i = 1, 6 do playermodelBlacklist[#playermodelBlacklist + 1] = "Citizen_Female" .. i end
+for i = 1, 62 do playermodelBlacklist[#playermodelBlacklist + 1] = "Police Female 0" .. i end
+for i = 1, 100 do playermodelBlacklist[#playermodelBlacklist + 1] = "Police Male 0" .. i end
+
+local blacklistedNames = {}
+for _, name in ipairs( playermodelBlacklist ) do blacklistedNames[ string.lower( name ) ] = true end
+hg.PlayermodelBlacklist = playermodelBlacklist
+
+-- name and/or path; admins and above ignore the blacklist
+function hg.IsPlayermodelBlacklisted( name, path, ply )
+    if IsValid( ply ) and ply:IsAdmin() then return false end
+
+    if isstring( name ) and blacklistedNames[ string.lower( name ) ] then return true end
+
+    if isstring( path ) then
+        path = string.lower( path )
+        for n, p in pairs( player_manager.AllValidModels() ) do
+            if string.lower( p ) == path and blacklistedNames[ string.lower( n ) ] then return true end
+        end
+    end
+
+    return false
+end
+
 function hg.CanUsePlayermodel( ply )
     if not IsValid( ply ) then return false end
     if ply:IsAdmin() then return true end

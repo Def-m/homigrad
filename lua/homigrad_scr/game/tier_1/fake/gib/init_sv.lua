@@ -387,7 +387,7 @@ hook.Add("Think","Gib",function()
 				if traceResult.Hit then
 					ent:EmitSound("ambient/water/drip" .. math.random(1,4) .. ".wav", 60,math.random(230,240),0.1,CHAN_AUTO)
 
-					util_Decal("Blood",traceResult.HitPos + traceResult.HitNormal,traceResult.HitPos - traceResult.HitNormal,ply)
+					util_Decal("HGBlood",traceResult.HitPos + traceResult.HitNormal,traceResult.HitPos - traceResult.HitNormal,ply)
 				else
 					BloodParticle(ent:GetPos() + ent:OBBCenter(),ent:GetVelocity() + Vector(math.Rand(-5,5),math.Rand(-5,5),0))
 				end
@@ -412,4 +412,4 @@ hook.Add("Think","Gib",function()
 			end
 		end
 	end
-end)
+end)

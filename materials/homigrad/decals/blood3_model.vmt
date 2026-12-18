@@ -1,0 +1,7 @@
+"VertexLitGeneric"
+{
+	"$basetexture"	"homigrad/decals/blood3"
+	"$translucent" "1"
+	"$decal" "1"
+	"$decalscale" "0.3"
+}

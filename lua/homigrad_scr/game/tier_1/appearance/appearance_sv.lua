@@ -13,6 +13,9 @@ net.Receive( "EasyAppearance_SendData", function( len, ply )
 
     ply.bRandomAppearance = net.ReadBool()
     ply.tAppearance = net.ReadTable()
+    -- kept apart so random appearance / invalid data can't wipe it
+    local pm = istable( ply.tAppearance ) and ply.tAppearance.strPlayermodel
+    ply.hg_Playermodel = isstring( pm ) and pm ~= "" and pm or nil
     --PrintTable(ply.tAppearance)
     --print(ply.bRandomAppearance)
 end)
@@ -45,32 +48,66 @@ local function DoInvalid( ply )
     return ply.tAppearance
 end
 
+local function SetCustomModel( ply, mdl, skin, groups )
+    ply:SetSubMaterial()
+    ply:SetModel( mdl )
+    ply:SetSkin( skin or 0 )
+    ply:SetBodyGroups( groups or "000000000" )
+end
+
 -- A sponsor/staff playermodel picked in the Appearance menu. Returns true if it was applied.
 local function ApplyPlayermodel( ply )
-    local tAppearance = ply.tAppearance
-    local mdl = istable( tAppearance ) and tAppearance.strPlayermodel
+    local mdl = ply.hg_Playermodel
     if not isstring( mdl ) or mdl == "" then return false end
     if not hg.CanUsePlayermodel( ply ) then return false end
 
     mdl = string.lower( mdl )
+    if hg.IsPlayermodelBlacklisted( nil, mdl, ply ) then
+        ply:ChatPrint( "That playermodel is admin-only, using your normal appearance." )
+        return false
+    end
     if not util.IsValidModel( mdl ) then
-        ply:ChatPrint( "Your playermodel isn't installed on the server, using your normal appearance." )
+        ply:ChatPrint( "Your playermodel (" .. mdl .. ") isn't installed on the server, using your normal appearance." )
         return false
     end
 
-    ply:SetSubMaterial()
-    ply:SetModel( mdl )
-    ply:SetSkin( 0 )
-    ply:SetBodyGroups( "000000000" )
+    SetCustomModel( ply, mdl )
     EasyAppearance.SendRequest( ply )
+    return true
+end
+
+-- The C menu "Player Model" (playermodel_selector) pick. Returns true if it was applied.
+local function ApplySelectorModel( ply )
+    if ply:GetInfo( "hg_usecustommodel" ) ~= "true" then return false end
+    if not hg.CanUsePlayermodel( ply ) then return false end
+
+    local name = ply:GetInfo( "cl_playermodel" )
+    local mdl = player_manager.TranslatePlayerModel( name )
+
+    if hg.IsPlayermodelBlacklisted( name, mdl, ply ) then
+        ply:ChatPrint( "That playermodel is admin-only, using your normal appearance." )
+        return false
+    end
+
+    -- TranslatePlayerModel falls back to kleiner when the server doesn't know the name
+    if not mdl or ( mdl == "models/player/kleiner.mdl" and string.lower( name or "" ) ~= "kleiner" ) or not util.IsValidModel( mdl ) then
+        ply:ChatPrint( "Your playermodel (" .. tostring( name ) .. ") isn't installed on the server, using your normal appearance." )
+        return false
+    end
+
+    local groups = string.Explode( " ", ply:GetInfo( "cl_playerbodygroups" ) or "" )
+    SetCustomModel( ply, mdl, ply:GetInfoNum( "cl_playerskin", 0 ) )
+    for k = 0, ply:GetNumBodyGroups() - 1 do
+        ply:SetBodygroup( k, tonumber( groups[ k + 1 ] ) or 0 )
+    end
     return true
 end
 
 function EasyAppearance.SetAppearance( ply )
     if ApplyPlayermodel( ply ) then return end
+    if ApplySelectorModel( ply ) then return end
 
-    -- old playermodel_selector path: only for sponsors/staff, regular users can't just flip the convar
-    if ply:GetInfo("hg_usecustommodel") ~= "true" or not hg.CanUsePlayermodel( ply ) then
+    do
         EasyAppearance.SendRequest( ply )
 
         if ply.bRandomAppearance then
@@ -100,16 +137,5 @@ function EasyAppearance.SetAppearance( ply )
         ply:SetSubMaterial()
         ply:SetSubMaterial( tModelParms.intSubMat, EasyAppearance.Appearances[ sex ][ tAppearance.strColthesStyle ] )
         EasyAppearance.SendRequest( ply )
-    else
-        local selectedModel = ply:GetInfo("cl_playermodel") -- Retrieve the model selected by the player
-        local modelToUse = player_manager.TranslatePlayerModel( selectedModel )
-        
-        if modelToUse == "models/player/kleiner.mdl" then 
-            print("Model being utilised is invalid. Most likely set to another model we don't have on the server!")
-            return 
-        end
-
-        ply:SetSubMaterial()
-        ply:SetModel(modelToUse)
     end
-end
+end

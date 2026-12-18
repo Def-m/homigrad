@@ -1,0 +1,13 @@
+# Keep game content files byte-for-byte (no line-ending/text conversion)
+*.vtf binary
+*.vmt text eol=crlf
+*.mdl binary
+*.vvd binary
+*.vtx binary
+*.phy binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.png binary
+*.jpg binary
+*.pcf binary

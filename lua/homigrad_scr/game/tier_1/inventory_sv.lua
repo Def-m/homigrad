@@ -55,6 +55,11 @@ hook.Add("Player Think","Looting",function(ply)
 			if IsValid(hitEnt) and hitEnt.IsJModArmor then hitEnt = hitEnt.Owner end
 			if not IsValid(hitEnt) then return end
 			if hitEnt:IsPlayer() and hitEnt:Alive() and not IsValid(hitEnt.FakeRagdoll) then return end
+			-- living people can only be searched while unconscious
+			if hitEnt:IsPlayer() and hitEnt:Alive() and not hitEnt.unconscious then
+				ply:ChatPrint("They need to be unconscious to be searched.")
+				return
+			end
 			SavePlyInfo(hitEnt)
 			if not hitEnt.Info then return end
 			
@@ -62,6 +67,8 @@ hook.Add("Player Think","Looting",function(ply)
 			hitEnt.UsersInventory[ply] = true
 
 			send(ply,hitEnt)
+			hg.searchedEnts = hg.searchedEnts or {}
+			hg.searchedEnts[hitEnt] = true
 			hitEnt:CallOnRemove("fuckoff",function() send(nil,hitEnt,true) end)
 		end
 	end
@@ -138,11 +145,31 @@ local trollmsgs = {
 	"Off you go!",
 }
 
+local function CantBeSearched(lootEnt)
+	return lootEnt:IsPlayer() and lootEnt:Alive() and not lootEnt.unconscious
+end
+
+-- close the loot window on anyone who wakes up while being searched
+timer.Create("hg_search_wakeup", 0.5, 0, function()
+	if not hg.searchedEnts then return end
+	for ent in pairs(hg.searchedEnts) do
+		if not IsValid(ent) then
+			hg.searchedEnts[ent] = nil
+		elseif CantBeSearched(ent) then
+			hg.searchedEnts[ent] = nil
+			if ent.UsersInventory and ent.Info then send(nil, ent, true) end
+		elseif not ent.UsersInventory or next(ent.UsersInventory) == nil then
+			hg.searchedEnts[ent] = nil
+		end
+	end
+end)
+
 net.Receive("ply_take_item",function(len,ply)
 	local lootEnt = net.ReadEntity()
 	if not ply:Alive() or ply.unconscious then return end
 	if not IsValid(lootEnt) then return end
 	if lootEnt:IsPlayer() and not IsValid(lootEnt.FakeRagdoll) then return end
+	if CantBeSearched(lootEnt) then return end
 	if ply:GetAttachment(ply:LookupAttachment("eyes")).Pos:Distance(lootEnt:GetPos()) > 100 then return end
 
 	local lootInfo = lootEnt.Info
@@ -189,6 +216,7 @@ net.Receive("ply_take_ammo",function(len,ply)
 	local lootEnt = net.ReadEntity()
 	if not IsValid(lootEnt) then return end
 	if lootEnt:IsPlayer() and not IsValid(lootEnt.FakeRagdoll) then return end
+	if CantBeSearched(lootEnt) then return end
 	local ammo = net.ReadFloat()
 	local lootInfo = lootEnt.Info
 	if not lootInfo.Ammo[ammo] then return end
@@ -202,4 +230,4 @@ net.Receive("ply_take_ammo",function(len,ply)
 	lootInfo.Ammo[ammo] = nil
 
 	send(nil,lootEnt)
-end)
+end)

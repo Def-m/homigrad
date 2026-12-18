@@ -368,7 +368,7 @@ function EasyAppearance.BuildPanel( parent, onClose )
             local seen = {}
             for name, path in SortedPairs(player_manager.AllValidModels()) do
                 path = string.lower(path)
-                if not seen[path] then
+                if not seen[path] and not hg.IsPlayermodelBlacklisted(name, nil, LocalPlayer()) then
                     seen[path] = true
                     t[#t + 1] = {name, path}
                 end
@@ -546,8 +546,15 @@ local cvrForceRandom = CreateClientConVar( "hg_random_appearance", 0, true, fals
 net.Receive( "EasyAppearance_SendReqData", function()
 
     local bRandom, tAppearanceData = EasyAppearance.GetData( cvrForceRandom:GetBool() )
-    --print(tAppearanceData)
-    EasyAppearance.SendNet( bRandom, tAppearanceData or {} )
+    tAppearanceData = tAppearanceData or {}
+
+    -- keep a sponsor/staff playermodel even with random appearance on
+    if bRandom then
+        local _, saved = EasyAppearance.GetData()
+        if istable( saved ) and saved.strPlayermodel then tAppearanceData.strPlayermodel = saved.strPlayermodel end
+    end
+
+    EasyAppearance.SendNet( bRandom, tAppearanceData )
     --PrintTable(tAppearanceData)
 end)
 

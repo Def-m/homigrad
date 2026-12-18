@@ -6,6 +6,10 @@ function tdm.SpawnsTwoCommand()
 end
 
 function tdm.SpawnCommand(tbl,aviable,func,funcShould)
+	-- once every spawn point is taken, start reusing them (and spread people around them)
+	-- instead of piling everyone onto the map's default spawn
+	local allPoints = table.Copy(aviable or {})
+
 	for i,ply in RandomPairs(tbl) do
 		if funcShould and funcShould(ply) ~= nil then continue end
 
@@ -16,12 +20,20 @@ function tdm.SpawnCommand(tbl,aviable,func,funcShould)
 		ply:Spawn()
 		ply.allowFlashlights = true
 
+		local reused = false
+		if #aviable == 0 and #allPoints > 0 then
+			for _, p in ipairs(allPoints) do aviable[#aviable + 1] = p end
+			reused = true
+		end
+
 		if #aviable > 0 then
 			local key = math.random(#aviable)
 			local point = ReadPoint(aviable[key])
 
 			if point then
-				ply:SetPos(point[1])
+				local pos = point[1]
+				if reused and hg.FindFreeSpot then pos = hg.FindFreeSpot(ply, pos) or pos end
+				ply:SetPos(pos)
 
 				table.remove(aviable, key)
 			end

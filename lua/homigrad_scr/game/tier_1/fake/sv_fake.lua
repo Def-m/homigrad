@@ -892,7 +892,13 @@ local CurTime = CurTime
 hook.Add("StartCommand","asdfgghh",function(ply,cmd)
 	local rag = ply:GetNWEntity("Ragdoll")
 	if (ply.GotUp or 0) - CurTime() > -0.1 and not IsValid(rag) then cmd:AddKey(IN_DUCK) end
-	if IsValid(rag) then cmd:RemoveKey(IN_DUCK) end
+	if IsValid(rag) then
+		-- remember Ctrl before eating it, it curls the legs up while ragdolled
+		ply.hg_RagCurl = cmd:KeyDown(IN_DUCK)
+		cmd:RemoveKey(IN_DUCK)
+	else
+		ply.hg_RagCurl = nil
+	end
 end)
 
 local dvec = Vector(0,0,0)
@@ -1308,6 +1314,73 @@ hook.Add("Player Think","FakeControl",function(ply,time) --управление 
 	end
 end)
 
+-- Hold Ctrl while ragdolled: pull the knees up to the chest (like Z-City)
+local function CurlLeg(rag, calfName, footName, pelvisPos, up, front, side, dt)
+	local calfBone, footBone = rag:LookupBone(calfName), rag:LookupBone(footName)
+	if not calfBone or not footBone then return end
+
+	local calf = rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(calfBone))
+	local foot = rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(footBone))
+
+	-- calf object sits at the knee
+	if IsValid(calf) then
+		calf:Wake()
+		calf:ComputeShadowControl({
+			secondstoarrive = 0.3,
+			pos = pelvisPos + front * 15 + up * 9 + side,
+			angle = calf:GetAngles(),
+			maxangular = 0,
+			maxangulardamp = 0,
+			maxspeed = 220,
+			maxspeeddamp = 12,
+			teleportdistance = 0,
+			deltatime = dt,
+		})
+	end
+
+	-- feet tucked in under the knees, near the backside
+	if IsValid(foot) then
+		foot:Wake()
+		foot:ComputeShadowControl({
+			secondstoarrive = 0.3,
+			pos = pelvisPos + front * 9 - up * 3 + side,
+			angle = foot:GetAngles(),
+			maxangular = 0,
+			maxangulardamp = 0,
+			maxspeed = 220,
+			maxspeeddamp = 12,
+			teleportdistance = 0,
+			deltatime = dt,
+		})
+	end
+end
+
+hook.Add("Player Think","hg_RagdollCurlLegs",function(ply,time)
+	if not ply.hg_RagCurl or not ply:Alive() or ply.unconscious then return end
+	if timer.Exists("StunTime"..ply:EntIndex()) then return end
+
+	local rag = ply:GetNWEntity("Ragdoll")
+	if not IsValid(rag) or rag ~= ply.FakeRagdoll then return end
+
+	local pelvisBone = rag:LookupBone("ValveBiped.Bip01_Pelvis")
+	local spineBone = rag:LookupBone("ValveBiped.Bip01_Spine2")
+	local lThigh, rThigh = rag:LookupBone("ValveBiped.Bip01_L_Thigh"), rag:LookupBone("ValveBiped.Bip01_R_Thigh")
+	if not pelvisBone or not spineBone or not lThigh or not rThigh then return end
+
+	local pelvisPos = rag:GetBonePosition(pelvisBone)
+	local spinePos = rag:GetBonePosition(spineBone)
+	local lPos, rPos = rag:GetBonePosition(lThigh), rag:GetBonePosition(rThigh)
+	if not pelvisPos or not spinePos or not lPos or not rPos then return end
+
+	local up = (spinePos - pelvisPos):GetNormalized()   -- along the torso
+	local right = (rPos - lPos):GetNormalized()        -- hip to hip
+	local front = up:Cross(right):GetNormalized()       -- belly side
+
+	local dt = FrameTime()
+	CurlLeg(rag, "ValveBiped.Bip01_L_Calf", "ValveBiped.Bip01_L_Foot", pelvisPos, up, front, right * -4, dt)
+	CurlLeg(rag, "ValveBiped.Bip01_R_Calf", "ValveBiped.Bip01_R_Foot", pelvisPos, up, front, right * 4, dt)
+end)
+
 hook.Add("Player Think","VelocityPlayerFallOnPlayerCheck",function(ply,time)
 	local speed = ply:GetVelocity():Length()
 	if ply:GetMoveType() ~= MOVETYPE_NOCLIP and not IsValid(ply.FakeRagdoll) and not ply:HasGodMode() and ply:Alive() then
@@ -1415,4 +1488,4 @@ hook.Add("Player Think","holdentity",function(ply,time)
 	--[[if IsValid(ply.holdEntity) then
 
 	end--]]
-end)
+end)

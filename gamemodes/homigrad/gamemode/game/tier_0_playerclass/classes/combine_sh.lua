@@ -80,21 +80,7 @@ end
 function CLASS.Think(self)
 end
 
-function CLASS.PlayerStartVoice(self)
-    for i,ply in player.Iterator() do
-        if not ply.isCombine then continue end
-
-        ply:EmitSound("npc/combine_soldier/vo/on" .. math.random(1,3) .. ".wav")
-    end
-end
-
-function CLASS.PlayerEndVoice(self)
-    for i,ply in player.Iterator() do
-        if not ply.isCombine then continue end
-
-        ply:EmitSound("npc/combine_soldier/vo/off" .. math.random(1,3) .. ".wav")
-    end
-end
+-- (combine radio on/off sounds when talking removed)
 
 function CLASS.CanLisenOutput(output,input,isChat)
     if not output:Alive() then return false end
@@ -110,4 +96,4 @@ function CLASS.HomigradDamage(self,hitGroup,dmgInfo,rag)
 
         self:EmitSound("npc/combine_soldier/pain" .. math.random(1,3) .. ".wav")
     end
-end
+end

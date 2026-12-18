@@ -162,6 +162,9 @@ local plymeta = FindMetaTable( "Player" )
 local CurrentPlySetModel
 
 local function Allowed( ply )
+	-- homigrad: sponsors & staff only
+	if hg and hg.CanUsePlayermodel and not hg.CanUsePlayermodel( ply ) then return false end
+
 	if GAMEMODE_NAME == "sandbox" or ( !Blacklist[GAMEMODE_NAME] and ( ply:IsAdmin() or GetConVar( "sv_playermodel_selector_gamemodes"):GetBool() ) ) then
 		return true	else return false
 	end
@@ -177,6 +180,12 @@ local function UpdatePlayerModel( ply )
 		
 		local mdlname = ply:GetInfo( "cl_playermodel" )
 		local mdlpath = player_manager.TranslatePlayerModel( mdlname )
+
+		-- homigrad: blacklisted models are admin-only
+		if hg and hg.IsPlayermodelBlacklisted and hg.IsPlayermodelBlacklisted( mdlname, mdlpath, ply ) then
+			ply:ChatPrint( "That playermodel is admin-only." )
+			return
+		end
 		
 		SetMDL( ply, mdlpath )
 		if debugmode then print( "LF_PMS: Set model to: "..tostring( mdlname ).." - "..tostring( mdlpath ) ) end
@@ -658,6 +667,8 @@ function Menu.Setup()
 				end
 				
 				local function IsBlacklisted(name)
+					-- admins and above can use every model
+					if LocalPlayer():IsAdmin() then return false end
 					for _, blacklistedModel in pairs(ModelBlacklist) do
 						if name == blacklistedModel then
 							return true
@@ -1666,4 +1677,4 @@ for k, v in pairs( fav ) do
 end
 
 
-end
+end

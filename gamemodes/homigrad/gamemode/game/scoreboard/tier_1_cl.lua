@@ -318,7 +318,7 @@ local function ToggleScoreboard(toggle)
 					superadmin = {name = "Super Admin", color = Color(92, 0, 230)},
 					admin = {name = "Administrator", color = Color(173, 90, 0)},
 					operator = {name = "Moderator", color = Color(255, 0, 128)},
-					vip = {name = "VIP", color = Color(255, 158, 207)},
+					sponser = {name = "VIP", color = Color(255, 158, 207)},
 					user = {name = "User", color = Color(125, 125, 125)}
 				}
 

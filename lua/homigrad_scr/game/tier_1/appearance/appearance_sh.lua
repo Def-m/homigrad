@@ -7,6 +7,38 @@ EasyAppearance = EasyAppearance or {}
 
 local EntityMeta = FindMetaTable("Entity")
 
+hg = hg or {}
+
+-- Who can pick any playermodel in the Appearance menu: sponsors and every staff role.
+local playermodelGroups = {
+    sponsor = true,
+    sponser = true,
+    operator = true,
+    tmod = true,
+    trialmod = true,
+    mod = true,
+    moderator = true,
+    admin = true,
+    senioradmin = true,
+    headadmin = true,
+    superadmin = true,
+    servermanager = true,
+    owner = true,
+}
+
+function hg.CanUsePlayermodel( ply )
+    if not IsValid( ply ) then return false end
+    if ply:IsAdmin() then return true end
+    if playermodelGroups[ ply:GetUserGroup() ] then return true end
+
+    -- ULX: any custom staff group that inherits from operator, or a group based on sponsor
+    if ply.CheckGroup then
+        if ply:CheckGroup( "operator" ) or ply:CheckGroup( "sponsor" ) or ply:CheckGroup( "sponser" ) then return true end
+    end
+
+    return false
+end
+
 local Appearances = {
     Male = {
         --["Burgandy Jacket"] = "models/humans/modern/male/sheet_01",

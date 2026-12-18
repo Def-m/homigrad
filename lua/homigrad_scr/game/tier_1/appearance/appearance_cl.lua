@@ -329,6 +329,10 @@ function EasyAppearance.BuildPanel( parent, onClose )
     view:SetLookAt(Vector(0, 0, 37))
 
     local function SetPreviewModel()
+        if Appearance.strPlayermodel and hg.CanUsePlayermodel(LocalPlayer()) then
+            view:SetModel(Appearance.strPlayermodel)
+            return
+        end
         local m = EasyAppearance.Models[Appearance.strModel]
         if m then view:SetModel(m.strPatch) end
     end
@@ -356,6 +360,24 @@ function EasyAppearance.BuildPanel( parent, onClose )
             return t
         end},
     }
+
+    -- Sponsors and staff can play as any installed playermodel
+    if hg.CanUsePlayermodel(LocalPlayer()) then
+        table.insert(Categories, 1, {name = "Playermodel", desc = "Sponsor & staff: play as any playermodel. Default uses the Model + Clothing tabs.", field = "strPlayermodel", list = function()
+            local t = {{"Default (citizen)", nil}}
+            local seen = {}
+            for name, path in SortedPairs(player_manager.AllValidModels()) do
+                path = string.lower(path)
+                if not seen[path] then
+                    seen[path] = true
+                    t[#t + 1] = {name, path}
+                end
+            end
+            return t
+        end})
+    else
+        Appearance.strPlayermodel = nil
+    end
 
     local current
     TitleBar(middle, function() return current and current.name or "" end)
@@ -397,7 +419,10 @@ function EasyAppearance.BuildPanel( parent, onClose )
                 HGUI.Click()
                 Appearance[cat.field] = value
 
-                if cat.name == "Model" then
+                if cat.name == "Playermodel" then
+                    SetPreviewModel()
+                elseif cat.name == "Model" then
+                    Appearance.strPlayermodel = nil
                     -- male and female outfits have different names
                     local sex = CurrentSex()
                     if Appearance.strColthesStyle and Appearance.strColthesStyle ~= "Random" and not EasyAppearance.Appearances[sex][Appearance.strColthesStyle] then
@@ -464,7 +489,7 @@ function EasyAppearance.BuildPanel( parent, onClose )
     apply:SetWide(S(100))
     apply.DoClick = function()
         HGUI.Click()
-        if not Appearance.strColthesStyle or not Appearance.strModel then
+        if not Appearance.strPlayermodel and (not Appearance.strColthesStyle or not Appearance.strModel) then
             LocalPlayer():ChatPrint("Pick a model and clothing first.")
             return
         end

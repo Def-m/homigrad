@@ -380,7 +380,7 @@ local function ToggleMenu(toggle)
 		appearanceMenu:SetIcon("icon16/user_suit.png")
 
 		local plyModelMenu = plyMenu:AddOption("Player Model",function()
-			if validUserGroup[LocalPlayer():GetUserGroup()] then
+			if hg.CanUsePlayermodel(LocalPlayer()) then
 				RunConsoleCommand("playermodel_selector")
 				surface.PlaySound("UI/buttonclickrelease.wav")
 				RunConsoleCommand("hg_usecustommodel", "true")
@@ -392,9 +392,9 @@ local function ToggleMenu(toggle)
 		end)
 		plyModelMenu:SetIcon("icon16/user_suit.png")
 
-		if validUserGroup[LocalPlayer():GetUserGroup()] and LocalPlayer():GetInfo("hg_usecustommodel") == "true" then
+		if hg.CanUsePlayermodel(LocalPlayer()) and LocalPlayer():GetInfo("hg_usecustommodel") == "true" then
 			local plyModelMenu = plyMenu:AddOption("Remove Custom Model",function()
-				if validUserGroup[LocalPlayer():GetUserGroup()] then
+				if hg.CanUsePlayermodel(LocalPlayer()) then
 					--print( )
 					LocalPlayer():ChatPrint("<clr:green>Success!<clr:white> Your player model has been reverted to a regular citizen model, and will be applied next round.")
 					--RunConsoleCommand("cl_playermodel", "none")
@@ -573,4 +573,4 @@ function GM:MouthMoveAnimation( ply )
 		ent:SetFlexWeight( v, weight * 4 )
 	end
 
-end
+end

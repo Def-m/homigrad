@@ -85,6 +85,12 @@ function GM:PlayerSpawn(ply)
 		return
 	end
 
+	-- Undo spectator leftovers when a former spectator rejoins
+	ply:SetNoDraw(false)
+	ply:GodDisable()
+	ply:DrawWorldModel(true)
+	ply:DrawViewModel(true)
+
 	--print("Player usergroup: "..ply:GetUserGroup())
 
 	ply:PlayerClassEvent("On")

@@ -491,8 +491,21 @@ function SWEP:GetHitTrace()
 	return util.TraceLine(tr), pos, ang
 end
 
+-- True when we can't place the gun in the player's hand (model not loaded on this side)
+function SWEP:NoHandBone()
+	local owner = self:GetOwner()
+	if not IsValid(owner) or not owner:IsPlayer() then return false end
+
+	local ent = IsValid(owner.FakeRagdoll) and owner.FakeRagdoll or owner
+	return not ent:LookupBone("ValveBiped.Bip01_R_Hand")
+end
+
 function SWEP:GetTrace(nomodify)
 	local owner = self:GetOwner()
+
+	if self:NoHandBone() then
+		return owner:EyePos(), owner:EyeAngles()
+	end
 	local obj = self:LookupAttachment("muzzle") or 0
 	
 	local att = self:GetSAttachment(self.att or obj)
@@ -954,7 +967,9 @@ function SWEP:Holster( wep )
 	--if not IsFirstTimePredicted() then return end
 	local ply = self:GetOwner()
 
-	if not IsValid(ply) or not ply:LookupBone("ValveBiped.Bip01_R_Forearm") then return end--;c
+	-- Always allow switching. Returning nil here blocks the switch, which happened when the
+	-- server couldn't load the player's model (e.g. police models only clients have)
+	if not IsValid(ply) or not ply:LookupBone("ValveBiped.Bip01_R_Forearm") or not ply:LookupBone("ValveBiped.Bip01_R_Hand") or not ply:LookupBone("ValveBiped.Bip01_R_Clavicle") then return true end
 
 	ply:ManipulateBoneAngles( ply:LookupBone( "ValveBiped.Bip01_R_Hand" ), Angle( 0,0,0 ) )
 	ply:ManipulateBoneAngles( ply:LookupBone( "ValveBiped.Bip01_R_Forearm" ), Angle( 0,0,0 ))
@@ -1090,7 +1105,16 @@ function SWEP:GetTransform(model, force)
 
 	local bon = owner:LookupBone("ValveBiped.Bip01_R_Hand")
 
-	if not bon then return self:GetPos(),self:GetAngles() end
+	if not bon then
+		-- Model not loaded on this side: hold the gun in front of the eyes instead of at the feet
+		local ply = self:GetOwner()
+		if IsValid(ply) and ply:IsPlayer() then
+			local eyeAng = ply:EyeAngles()
+			return ply:EyePos() + eyeAng:Forward() * 12 + eyeAng:Right() * 4 - eyeAng:Up() * 4, eyeAng
+		end
+
+		return self:GetPos(),self:GetAngles()
+	end
 
 	local rh = owner:GetBoneMatrix(bon)
 

@@ -55,6 +55,12 @@ function CLASS:On()
 
 	self:SetModel(CLASS.models[math.random(#CLASS.models)])
 
+	if not CLASS.warnedModel and not util.IsValidModel(self:GetModel()) then
+		CLASS.warnedModel = true
+		MsgC(Color(255,80,80), "[homigrad] The " .. CLASS_NAME .. " model '" .. self:GetModel() .. "' is not installed on the SERVER.\n",
+			"           Add the police model addon to the server's workshop collection, otherwise their guns, hitboxes and ragdolls won't work right.\n")
+	end
+
 	-- EasyAppearance put citizen clothing on a submaterial slot; clear it so the uniform shows
 	self:SetSubMaterial()
 	self:SetSkin(0)

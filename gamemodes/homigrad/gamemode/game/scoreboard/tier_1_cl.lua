@@ -148,6 +148,7 @@ local function ToggleScoreboard(toggle)
 			draw.SimpleText("Chudigrad","HomigradFontLarge",w / 2,h / 2,Color(155,155,165,50),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			--draw.SimpleText("HOMIGRADED","HomigradFontLarge",w / 2,h / 2,Color(155,155,165,5),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			
+			draw.SimpleText("Karma","HomigradFont",w - 400,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			draw.SimpleText("Role","HomigradFont",w - 300,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			--draw.SimpleText("Дни Часы Минуты","HomigradFont",w - 300,20,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			--draw.SimpleText("M","HomigradFont",w - 300 + 15,15,white,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
@@ -342,6 +343,11 @@ local function ToggleScoreboard(toggle)
 				-- 	draw.SimpleText(mTime,"HomigradFont",w - 300 + 15,h / 2,white,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
 				-- end
 				
+				-- Karma as of the end of the last round (live karma would reveal who's RDMing)
+				local karma = ply:GetNWInt("ScoreboardKarma",100)
+				local karmaColor = karma >= 90 and colorGreen or karma >= 50 and Color(225,205,55) or colorRed
+				draw.SimpleText(karma,"HomigradFont",w - 400,h / 2,karmaColor,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+
 				draw.SimpleText(ply:Ping(),"HomigradFont",w - 200,h / 2,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 
 				local name,color = ply:PlayerClassEvent("TeamName")
@@ -420,6 +426,21 @@ local function ToggleScoreboard(toggle)
 		end
 
 		function muteAllDead:DoClick() muteAlldead = not muteAlldead end
+
+		local spectate = SB_CreateButton(HomigradScoreboard)
+		spectate:SetSize(175,30)
+		spectate:SetPos(225 + HomigradScoreboard:GetWide() / 2,HomigradScoreboard:GetTall() - 45)
+
+		function spectate:Paint(w,h)
+			local spectating = LocalPlayer():Team() == 1002
+			self.text = spectating and "Join Game" or "Spectate"
+			self.textColor = spectating and green or white
+			SB_PaintButton(self,w,h)
+		end
+
+		function spectate:DoClick()
+			RunConsoleCommand("hg_spectate")
+		end
 
 		local func = TableRound().ScoreboardBuild
 

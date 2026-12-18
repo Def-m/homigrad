@@ -53,12 +53,7 @@ function CLASS:On()
 
 	local color = CLASS.color
 
-	-- Pick a model that actually exists on the server (missing ones show up as ERROR)
-	local valid = {}
-	for _,mdl in ipairs(CLASS.models) do
-		if util.IsValidModel(mdl) then valid[#valid + 1] = mdl end
-	end
-	if #valid > 0 then self:SetModel(valid[math.random(#valid)]) end
+	self:SetModel(CLASS.models[math.random(#CLASS.models)])
 
 	-- EasyAppearance put citizen clothing on a submaterial slot; clear it so the uniform shows
 	self:SetSubMaterial()

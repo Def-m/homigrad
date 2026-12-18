@@ -143,7 +143,7 @@ local function RespawnIntoBody(ply, body)
 			ply:SetPos(pos + Vector(0, 0, 8))
 			ply:SetEyeAngles(Angle(0, ang.y, 0))
 
-			if model and util.IsValidModel(model) then
+			if model and model ~= "" then
 				ply:SetModel(model)
 				ply:SetSubMaterial()
 				ply:SetSkin(skin or 0)

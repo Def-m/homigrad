@@ -39,6 +39,9 @@ function GuiltLogic(ply, att, dmgInfo, dontApply)
 
 			att.Guilt = (att.Guilt or 0) + add_final
 
+			-- Karma system (karma_sv.lua) listens for this
+			hook.Run("HG_GuiltAdded", att, ply, add_final, dmgInfo, hg.GuiltIsShove == true)
+
 			GuiltCheck(att,ply)
 		end
 		
@@ -117,7 +120,9 @@ hook.Add("Should Fake Collide","guilt",function(ply,hitEnt,data)
 	dmgInfo:SetDamage(10)
 	dmgInfo:SetDamageType(DMG_CRUSH)
 
+	hg.GuiltIsShove = true
 	GuiltLogic(ply,hitEnt,dmgInfo)
+	hg.GuiltIsShove = nil
 end)
 
 hook.Add("Player Spawn","guiltasdd",function(ply)

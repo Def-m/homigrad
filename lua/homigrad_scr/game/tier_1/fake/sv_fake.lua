@@ -295,6 +295,13 @@ function PlayerMeta:DropWeapon1(wep)
 	wep = wep or ply:GetActiveWeapon()
 	wep = IsValid(wep) and wep or ply.ActiveWeapon
     if !IsValid(wep) then return end
+	if wep:GetOwner() ~= ply then
+		-- Stale reference to a gun we no longer hold
+		if ply.SlotBig == wep then ply.SlotBig = nil end
+		if ply.SlotSmall == wep then ply.SlotSmall = nil end
+		if ply.ActiveWeapon == wep then ply.ActiveWeapon = nil end
+		return
+	end
 
 	if wep:GetClass() == "weapon_hands" then return end
 

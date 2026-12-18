@@ -385,6 +385,18 @@ local function ToggleScoreboard(toggle)
             HomigradScoreboard:Remove()
 		end
 
+		if LocalPlayer():IsAdmin() then
+			local adminButton = SB_CreateButton(HomigradScoreboard)
+			adminButton:SetSize(30,30)
+			adminButton:SetPos(HomigradScoreboard:GetWide() / 2 - adminButton:GetWide() / 2,HomigradScoreboard:GetTall() - 15 - adminButton:GetTall() - 35)
+			adminButton.text = "A"
+			adminButton:SetTooltip("Admin Panel")
+			function adminButton:DoClick()
+				HG_OpenAdminPanel()
+				HomigradScoreboard:Remove()
+			end
+		end
+
 		local muteAll = SB_CreateButton(HomigradScoreboard)
 		muteAll:SetSize(175,30)
 		muteAll:SetPos(-muteAll:GetWide() - 35 + HomigradScoreboard:GetWide() / 2,HomigradScoreboard:GetTall() - 45)

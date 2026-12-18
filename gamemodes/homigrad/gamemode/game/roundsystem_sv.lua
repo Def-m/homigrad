@@ -101,7 +101,14 @@ function StartRound()
 
 	roundStarter = true
 
-	if levelrandom then
+	-- Admin game mode queue takes priority over random selection
+	local queueHandled = hg and hg.ModeQueueAdvance and hg.ModeQueueAdvance()
+	if queueHandled then
+		text = text .. "Next Gamemode (queued): " .. tostring(TableRound(roundActiveNameNext).Name) .. "\n"
+		CountRoundRandom = 0
+	end
+
+	if levelrandom and not queueHandled then
 		CountRoundRandom = CountRoundRandom + 1
 
 		local diff = (TableRound().RoundRandomDefalut or RoundRandomDefalut) - CountRoundRandom
@@ -164,6 +171,7 @@ end
 function LevelRandom()
 	for i,name in pairs(LevelList) do
 		local func = TableRound(name).CanRoundNext
+		if hg and hg.IsModeInRotation and hg.IsModeInRotation(name) == false then continue end
 		
 		if func and func() == true then
 			return name
@@ -171,7 +179,8 @@ function LevelRandom()
 	end
 
 	local randoms = {}
-	for k,v in pairs(LevelList) do randoms[k] = v end
+	local pool = (hg and hg.GetRandomPool and hg.GetRandomPool()) or LevelList
+	for k,v in pairs(pool) do randoms[k] = v end
 
 	for i = 1,#randoms do
 		local name,key = table.Random(randoms)
@@ -355,18 +364,46 @@ concommand.Add("hg_roundinfoget",function(ply)
 	RoundStateSync(ply,RoundData)
 end)
 
+-- Weapon references from a previous life (slots, held gun, ragdoll gun prop) must not carry over.
+-- Normally the map cleanup at round start hides this, but anyone who respawns mid-round
+-- (police/SWAT in homicide) would otherwise get broken guns.
+function hg.ResetWeaponState(ply)
+	ply.SlotBig = nil
+	ply.SlotSmall = nil
+	ply.ActiveWeapon = nil
+
+	-- The gun prop welded to the corpse belongs to the corpse now; just let go of it
+	ply.wep = nil
+	ply.WepCons = nil
+	ply.WepCons2 = nil
+	ply:SetNWEntity("ragdollWeapon", NULL)
+end
+
+hook.Add("PostPlayerDeath","hg-resetweaponstate",function(ply) hg.ResetWeaponState(ply) end)
+hook.Add("PlayerSilentDeath","hg-resetweaponstate",function(ply) hg.ResetWeaponState(ply) end)
+
+local function ownsWeapon(ply,wep)
+	return IsValid(wep) and wep:GetOwner() == ply
+end
+
 hook.Add("WeaponEquip","PlayerManualPickup",function(wep,ply)
 	timer.Simple(0,function()
 		--if WEAPON_PICKUP_OVERIDE then return end
+		if not IsValid(wep) or not IsValid(ply) or wep:GetOwner() ~= ply then return end
+
 		if ishgweapon(wep) then
 			local isbig = ishgweapon(wep) and not wep:IsPistolHoldType()
 			local issmall = ishgweapon(wep) and wep:IsPistolHoldType()
+
+			-- Forget slot weapons we don't actually hold anymore (never yank someone else's gun)
+			if not ownsWeapon(ply,ply.SlotBig) then ply.SlotBig = nil end
+			if not ownsWeapon(ply,ply.SlotSmall) then ply.SlotSmall = nil end
 			
-			if ply.SlotBig and isbig then
+			if ply.SlotBig and isbig and ply.SlotBig ~= wep then
 				ply:DropWeapon1(ply.SlotBig)
 			end
 
-			if ply.SlotSmall and issmall then
+			if ply.SlotSmall and issmall and ply.SlotSmall ~= wep then
 				ply:DropWeapon1(ply.SlotSmall)
 			end
 

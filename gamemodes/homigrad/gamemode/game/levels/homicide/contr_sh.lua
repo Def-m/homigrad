@@ -43,12 +43,22 @@ function CLASS:On()
 
 	local color = CLASS.color
 
-	self:SetModel(CLASS.models[math.random(#CLASS.models)])
+	-- Pick a model that actually exists on the server (missing ones show up as ERROR)
+	local valid = {}
+	for _,mdl in ipairs(CLASS.models) do
+		if util.IsValidModel(mdl) then valid[#valid + 1] = mdl end
+	end
+	if #valid > 0 then self:SetModel(valid[math.random(#valid)]) end
+
+	-- EasyAppearance put citizen clothing on a submaterial slot; clear it so the uniform shows
+	self:SetSubMaterial()
+	self:SetSkin(0)
+	for i = 0,self:GetNumBodyGroups() - 1 do self:SetBodygroup(i,0) end
 	self:SetPlayerColor(color:ToVector())
 
 	self:Give("weapon_hands")
 
-	for i,weapon in pairs(CLASS.weapons or empty) do self:Give(weapon) end
+	for i,weapon in pairs(CLASS.weapons or {}) do self:Give(weapon) end
 
 	tdm.GiveSwep(self,CLASS.main_weapon)
 	tdm.GiveSwep(self,CLASS.secondary_weapon)
@@ -131,6 +141,8 @@ function CLASS:PlayerDeath()
 	self:SetPlayerClass()
 end
 
+CLASS["Player Death"] = CLASS.PlayerDeath
+
 function CLASS:PlayerKill(ply)
 	if ply == self then return end
 
@@ -151,7 +163,7 @@ local active,oldValue
 function CLASS:HomigradDamage(hitGroup,dmgInfo,rag)
 	if self.unconscious then return end
 
-	if (self.delaysoundpain or 0) > CurTime() then
+	if (self.delaysoundpain or 0) < CurTime() then
 		self.delaysoundpain = CurTime() + math.Rand(0.1,0.25)
 
 		self:EmitSound("nplayer/damage" .. math.random(1,3) .. ".wav")
@@ -253,8 +265,13 @@ if SERVER then
 	util.AddNetworkString("homicide contr")
 
 	net.Receive("homicide contr",function(len,ply)
-		if not ply.isContr then return end--ban
-		local sound = sounds[net.ReadInt(16)][2]
+		if not ply.isContr or not ply:Alive() then return end
+		if (ply.contrRadioNext or 0) > CurTime() then return end
+		ply.contrRadioNext = CurTime() + 1
+
+		local entry = sounds[net.ReadInt(16)]
+		if not entry then return end
+		local sound = entry[2]
 
 		if type(sound) == "table" then
 			EmitSound(ply,sound[math.random(1,#sound)])

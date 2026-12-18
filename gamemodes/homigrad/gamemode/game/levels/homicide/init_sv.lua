@@ -2,15 +2,25 @@
 include("../../playermodelmanager_sv.lua")
 
 local function GetFriends(play)
-    
-    local huy = ""
+    local names = {}
 
-    for i, ply in pairs(homicide.t) do
-        if play == ply then continue end
-        huy = huy .. ply:Name() .. ", "
+    for i, ply in pairs(homicide.t or {}) do
+        if play == ply or not IsValid(ply) then continue end
+        names[#names + 1] = ply:Name()
     end
 
-    return huy
+    return table.concat(names, ", ")
+end
+
+-- All traitor names, skipping anyone who disconnected
+local function TraitorNames()
+    local names = {}
+
+    for i, ply in pairs(homicide.t or {}) do
+        if IsValid(ply) then names[#names + 1] = ply:Name() end
+    end
+
+    return names
 end
 
 COMMANDS.homicide_get = {function(ply,args)
@@ -80,9 +90,11 @@ local function makeT(ply)
 
     AddNotificate( ply,"You are a traitor.")
 
-    if #GetFriends(ply) >= 1 then
-        timer.Simple(1,function() AddNotificate( ply,"Your Traitor Buddies are" .. GetFriends(ply)) end)
-    end
+    timer.Simple(1,function()
+        if not IsValid(ply) then return end
+        local friends = GetFriends(ply)
+        if #friends >= 1 then AddNotificate( ply,"Your Traitor Buddies are: " .. friends) end
+    end)
 end
 
 local function makeCT(ply)
@@ -176,45 +188,46 @@ function TryAssignPolice(ply)
 end
 
 function SpawnPolicePlayers()
-    local aviable = ReadDataMap("spawnpointsct")
-    local playsound = true
+    local aviable = table.Copy(ReadDataMap("spawnpointsct") or {})
 
-    local prePolicePlayers = PlayersDead(true)
-    
-    if not prePolicePlayers or table.IsEmpty(prePolicePlayers) then return end
+    -- Dead, non-traitor players who are actually in the game (not spectators)
+    local list = {}
+    for i, ply in pairs(PlayersDead(true)) do
+        if IsValid(ply) and ply:Team() ~= 1002 and not ply.roleT then list[#list + 1] = ply end
+    end
 
-    local ply = prePolicePlayers[1]
+    if #list == 0 then return end
 
     homicide.police = true
 
-    timer.Simple(0, function()
-        if homicide.roundType == 1 then
-            PrintMessage(3, "A SWAT Team has arrived.")
-        else
-            PrintMessage(3, "The Police have Arrived")
-        end
-        if playsound then
-            ply:EmitSound("police_arrive")
-            playsound = false
-        end
-    end)
+    if homicide.roundType == 1 then
+        PrintMessage(3, "A SWAT Team has arrived.")
+    else
+        PrintMessage(3, "The Police have Arrived")
+    end
 
-    tdm.SpawnCommand(prePolicePlayers, aviable, function(ply)
+    -- Siren for everyone, not just at one dead player's position
+    BroadcastLua('surface.PlaySound("snd_jack_hmcd_policesiren.wav")')
+
+    net.Start("homicide_support_arrival")
+    net.WriteFloat(0)
+    net.Broadcast()
+
+    local className = homicide.roundType == 1 and "contr" or "police"
+
+    tdm.SpawnCommand(list, aviable, function(ply)
         timer.Simple(0, function()
-            if homicide.roundType == 1 then
-                ply:SetPlayerClass("contr")
-            else
-                ply:SetPlayerClass("police")
+            if not IsValid(ply) or not ply:Alive() then return end
+
+            ply:SetPlayerClass(className)
+
+            local names = TraitorNames()
+            if #names > 1 then
+                ply:ChatPrint("The traitors are: " .. table.concat(names, ", "))
+            elseif #names == 1 then
+                ply:ChatPrint("The traitor is: " .. names[1])
             end
-            
-            if #homicide.t > 1 then
-                ply:ChatPrint("#chat.rounds.traitorAre")
-                ply:ChatPrint((homicide.t[1]:Name() .. ", " .. GetFriends(homicide.t[1])))
-            else
-                ply:ChatPrint("#chat.rounds.traitorIs")
-                ply:ChatPrint(homicide.t[1]:Name())
-            end
-            
+
             ply:ChatPrint("<clr:red>WARNING: <clr:white>Killing friendlies will result in a punishment determined by staff.")
         end)
     end)
@@ -231,6 +244,11 @@ function homicide.StartRoundSV()
     tdm.DirectOtherTeam(2,1,1)
 
     homicide.police = false
+
+    net.Start("homicide_support_arrival")
+    net.WriteFloat(0)
+    net.Broadcast()
+
 	roundTimeStart = CurTime()
 	roundTime = math.min(math.max(math.ceil(#player.GetAll() / 2), 1) * 45, 330)
 
@@ -326,14 +344,19 @@ function homicide.RoundEndCheck()
     tdm.Center()
 
 	local TAlive = tdm.GetCountLive(homicide.t)
+	-- Police don't count as innocents
 	local Alive = tdm.GetCountLive(team.GetPlayers(1),function(ply) if ply.roleT or ply.isContr then return false end end)
 
-    if roundTimeStart + roundTime < CurTime() then
-		if not homicide.police then
-            SpawnPolicePlayers()
-		end
-    elseif (roundTimeStart + 180) + roundTime < CurTime() then
+    local policeTime = roundTimeStart + roundTime
+
+    if CurTime() > policeTime and not homicide.police then
+        SpawnPolicePlayers()
+    end
+
+    -- Hard time limit: 3 minutes after the police were due
+    if CurTime() > policeTime + 180 then
         EndRound()
+        return
 	end
 
 	if TAlive == 0 and Alive == 0 then EndRound(1) return end
@@ -358,14 +381,11 @@ end}
 
 function homicide.EndRound(winner)
     PrintMessage(3,(winner == 1 and "Traitors Win!" or winner == 2 and "Innocents Win!" or "Nobody Wins..."))
-    if homicide.t and #homicide.t > 0 then
-        if #homicide.t > 1 then
-            PrintMessage(3,"The Traitor's were:")
-            PrintMessage(3,(homicide.t[1]:Name() .. ", " .. GetFriends(homicide.t[1])))
-        else
-            PrintMessage(3, "The Traitor was:")
-            PrintMessage(3, homicide.t[1]:Name())
-        end
+    local names = TraitorNames()
+    if #names > 1 then
+        PrintMessage(3,"The Traitors were: " .. table.concat(names, ", "))
+    elseif #names == 1 then
+        PrintMessage(3,"The Traitor was: " .. names[1])
     end
 end
 
@@ -418,8 +438,12 @@ function homicide.SyncRole(ply,teamID)
 end
 
 function homicide.PlayerDeath(ply,inf,att)
-    --TryAssignPolice(ply)
-    if (ply:IsAdmin() or (ply:GetUserGroup() == "operator") or (ply:GetUserGroup() == "tmod")) and ply:GetInfoNum("homicide_get",0) then
+    -- Let dead innocents know when they'll come back as police
+    if not ply.roleT and not homicide.police and ply:Team() ~= 1002 then
+        NotifySupportArrival(ply, roundTimeStart + roundTime)
+    end
+
+    if (ply:IsAdmin() or (ply:GetUserGroup() == "operator") or (ply:GetUserGroup() == "tmod")) and ply:GetInfoNum("homicide_get",0) == 1 then
         local role = {{},{}}
 
         for i,ply in pairs(team.GetPlayers(1)) do

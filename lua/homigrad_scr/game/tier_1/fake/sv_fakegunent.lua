@@ -2,6 +2,10 @@ if engine.ActiveGamemode() != "homigrad" then return end
 
 function SpawnWeapon(ply)
 	local weapon = ply.ActiveWeapon
+	if IsValid(weapon) and weapon:GetOwner() ~= ply then
+		ply.ActiveWeapon = nil
+		weapon = nil
+	end
 	
 	DespawnWeapon(ply)
 
@@ -84,6 +88,7 @@ hook.Add("Player Think","shooting",function(ply)
 	if not ply:Alive() or ply.unconscious then return end
 	if not IsValid(ply.FakeRagdoll) or not IsValid(ply.wep) then return end
 	local wep = ply.ActiveWeapon
+	if not IsValid(wep) or wep:GetOwner() ~= ply or not wep.Primary then return end
 	
 	if wep.Primary.Automatic and ply:KeyDown(IN_ATTACK) or ply:KeyPressed(IN_ATTACK) then
 		wep:PrimaryAttack()

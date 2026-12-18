@@ -1,18 +1,20 @@
-local CLASS = player.RegClass("police")
+local CLASS_NAME = "police"
+local CLASS = player.RegClass(CLASS_NAME)
 
 CLASS.weapons = {"weapon_radio","med_band_big","medkit","painkiller","weapon_handcuffs","weapon_taser","weapon_police_bat"}
 CLASS.secondary_weapon = {"weapon_glock"}
-CLASS.models = {}
+-- Same police models Z-City/Chudmorse uses (these all exist in the MPD pack)
+CLASS.models = {
+	"models/monolithservers/mpd/male_01.mdl",
+	"models/monolithservers/mpd/male_03.mdl",
+	"models/monolithservers/mpd/male_04_2.mdl",
+	"models/monolithservers/mpd/male_05.mdl",
+	"models/monolithservers/mpd/male_07_2.mdl",
+	"models/monolithservers/mpd/male_08.mdl",
+	"models/monolithservers/mpd/male_09_2.mdl",
+}
 
-for i = 1,6 do
-	CLASS.models[#CLASS.models + 1] = "models/monolithservers/mpd/male_0"..i..".mdl"
-end
-
-for i = 1,6 do
-	CLASS.models[#CLASS.models + 1] = "models/monolithservers/mpd/male_0"..i.."_2.mdl"
-end
-
-CLASS.color = Color(75,75,75)
+CLASS.color = Color(10,10,100)
 
 function CLASS:Off()
 	if CLIENT then
@@ -61,7 +63,16 @@ function CLASS:On()
 	-- EasyAppearance put citizen clothing on a submaterial slot; clear it so the uniform shows
 	self:SetSubMaterial()
 	self:SetSkin(0)
-	for i = 0,self:GetNumBodyGroups() - 1 do self:SetBodygroup(i,0) end
+	self:SetBodyGroups("000000000000000000")
+
+	-- Apply again next tick in case the spawn appearance code runs after us
+	local mdl = self:GetModel()
+	timer.Simple(0,function()
+		if not IsValid(self) or self.PlayerClassName ~= CLASS_NAME then return end
+		self:SetModel(mdl)
+		self:SetSubMaterial()
+		self:SetBodyGroups("000000000000000000")
+	end)
 	self:SetPlayerColor(color:ToVector())
 
 	self:Give("weapon_hands")

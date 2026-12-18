@@ -1,17 +1,16 @@
--- Admin game mode queue + random rotation toggles (ZCity-style)
+-- Admin game mode queue + force mode (Z-City F6 menu style)
 
 util.AddNetworkString("hg_mq_request")
 util.AddNetworkString("hg_mq_open")
 util.AddNetworkString("hg_mq_apply")
-util.AddNetworkString("hg_mq_rotation")
+util.AddNetworkString("hg_mq_force")
+util.AddNetworkString("hg_mq_changed")
 util.AddNetworkString("hg_admin_open")
 util.AddNetworkString("hg_admin_endround")
 
 hg = hg or {}
 hg.ModeQueue = hg.ModeQueue or {}
-
-local ROT_FILE = "homigrad_moderotation.json"
-hg.ModeRotation = hg.ModeRotation or util.JSONToTable(file.Read(ROT_FILE, "DATA") or "") or {}
+hg.ForceMode = hg.ForceMode or ""
 
 local MAX_QUEUE = 64
 
@@ -53,25 +52,22 @@ function hg.GetAllModes()
 	return list
 end
 
+-- Kept for the round system's random pick: random rounds only use LevelList modes
 function hg.IsModeInRotation(name)
-	local v = hg.ModeRotation[name]
-	if v ~= nil then return v end
-
 	return table.HasValue(LevelList or {}, name)
 end
 
 function hg.GetRandomPool()
-	local pool = {}
-
-	for _, name in ipairs(hg.GetAllModes()) do
-		if hg.IsModeInRotation(name) then pool[#pool + 1] = name end
-	end
-
-	return pool
+	return LevelList
 end
 
--- Called from StartRound. Returns true if the queue decided the next mode.
+-- Called from StartRound. Returns true if the force mode / queue decided the next mode.
 function hg.ModeQueueAdvance()
+	if hg.ForceMode ~= "" and IsMode(hg.ForceMode) then
+		SetActiveNextRound(hg.ForceMode)
+		return true
+	end
+
 	local q = hg.ModeQueue
 
 	if q[1] and q[1] == roundActiveName then table.remove(q, 1) end
@@ -85,30 +81,44 @@ function hg.ModeQueueAdvance()
 	return false
 end
 
-local function SendOpen(ply)
+local function SendState(ply, open)
 	local modes = hg.GetAllModes()
 
 	net.Start("hg_mq_open")
+		net.WriteBool(open == true)
+
 		net.WriteUInt(#modes, 8)
 		for _, name in ipairs(modes) do
 			net.WriteString(name)
 			net.WriteString(tostring(_G[name].Name))
-			net.WriteBool(hg.IsModeInRotation(name))
 		end
 
 		net.WriteUInt(#hg.ModeQueue, 8)
 		for _, name in ipairs(hg.ModeQueue) do net.WriteString(name) end
 
+		net.WriteString(hg.ForceMode or "")
 		net.WriteString(roundActiveName or "")
 		net.WriteString(roundActiveNameNext or "")
 	net.Send(ply)
 end
 
-hg.ModeQueueSendOpen = SendOpen
+hg.ModeQueueSendOpen = function(ply) SendState(ply, true) end
+
+local function NotifyAdmins(changer)
+	local admins = {}
+	for _, p in player.Iterator() do
+		if IsAdm(p) and p ~= changer then admins[#admins + 1] = p end
+	end
+	if #admins == 0 then return end
+
+	net.Start("hg_mq_changed")
+		net.WriteString(changer:Nick())
+	net.Send(admins)
+end
 
 net.Receive("hg_mq_request", function(len, ply)
 	if not IsAdm(ply) then return end
-	SendOpen(ply)
+	SendState(ply, net.ReadBool())
 end)
 
 net.Receive("hg_mq_apply", function(len, ply)
@@ -126,27 +136,34 @@ net.Receive("hg_mq_apply", function(len, ply)
 
 	hg.ModeQueue = queue
 
-	if queue[1] then
+	if hg.ForceMode == "" and queue[1] then
 		SetActiveNextRound(queue[1])
-		PrintMessage(HUD_PRINTTALK, ply:Nick() .. " set the game mode queue (" .. #queue .. " rounds). Next: " .. tostring(_G[queue[1]].Name))
-	else
-		PrintMessage(HUD_PRINTTALK, ply:Nick() .. " cleared the game mode queue.")
 	end
 
-	SendOpen(ply)
+	print("[HG Admin] " .. ply:Nick() .. " set the game mode queue: " .. (#queue > 0 and table.concat(queue, ", ") or "(empty)"))
+
+	NotifyAdmins(ply)
+	SendState(ply, false)
 end)
 
-net.Receive("hg_mq_rotation", function(len, ply)
+net.Receive("hg_mq_force", function(len, ply)
 	if not IsAdm(ply) then return end
 
 	local name = net.ReadString()
-	local enabled = net.ReadBool()
-	if not IsMode(name) then return end
+	if name ~= "" and not IsMode(name) then return end
 
-	hg.ModeRotation[name] = enabled
-	file.Write(ROT_FILE, util.TableToJSON(hg.ModeRotation))
+	hg.ForceMode = name
 
-	print("[HG Admin] " .. ply:Nick() .. " " .. (enabled and "added " or "removed ") .. name .. (enabled and " to" or " from") .. " random rotation")
+	if name ~= "" then
+		SetActiveNextRound(name)
+		print("[HG Admin] " .. ply:Nick() .. " forced game mode: " .. name)
+	else
+		if hg.ModeQueue[1] then SetActiveNextRound(hg.ModeQueue[1]) end
+		print("[HG Admin] " .. ply:Nick() .. " removed the forced game mode")
+	end
+
+	NotifyAdmins(ply)
+	SendState(ply, false)
 end)
 
 net.Receive("hg_admin_endround", function(len, ply)
@@ -154,12 +171,12 @@ net.Receive("hg_admin_endround", function(len, ply)
 	if (ply.hg_endNext or 0) > CurTime() then return end
 	ply.hg_endNext = CurTime() + 3
 
-	PrintMessage(HUD_PRINTTALK, ply:Nick() .. " ended the round.")
+	print("[HG Admin] " .. ply:Nick() .. " ended the round")
 	EndRound()
 end)
 
 COMMANDS.modequeue = {function(ply)
-	if IsAdm(ply) then SendOpen(ply) end
+	if IsAdm(ply) then SendState(ply, true) end
 end, 2}
 
 COMMANDS.adminpanel = {function(ply)

@@ -22,19 +22,8 @@ else
         playsound = true
     end)
 
-    local supportArrivalTime = 0
-
-    net.Receive("homicide_support_arrival", function()
-        supportArrivalTime = net.ReadFloat()
-    end)
-
-    hook.Add("HUDPaint", "DrawSupportArrivalTime", function()
-        local lply = LocalPlayer()
-        if supportArrivalTime > 0 and not lply:Alive() then
-            local timeLeft = math.max(0, supportArrivalTime - CurTime())
-            draw.DrawText("You will arrive as support in " .. math.ceil(timeLeft) .. " seconds", "HomigradFontBig", 10, ScrH() - 50, Color(255, 255, 255, 255), TEXT_ALIGN_LEFT)
-        end
-    end)
+    net.Receive("homicide_support_arrival", function() end)
+    hook.Remove("HUDPaint", "DrawSupportArrivalTime")
 end
 
 --[[local turnTable = {

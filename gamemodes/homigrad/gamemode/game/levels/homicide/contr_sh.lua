@@ -1,9 +1,10 @@
-local CLASS = player.RegClass("contr")
+local CLASS_NAME = "contr"
+local CLASS = player.RegClass(CLASS_NAME)
 
 CLASS.weapons = {"weapon_radio","weapon_police_bat","med_band_big","medkit","painkiller","adrenaline","weapon_handcuffs","weapon_taser",}
 CLASS.main_weapon = {"weapon_ar15","weapon_m3super"}
 CLASS.secondary_weapon = {"weapon_beretta","weapon_p99"}
-CLASS.models = {"models/monolithservers/mpd/male_04_2.mdl","models/monolithservers/mpd/male_06_2.mdl","models/monolithservers/mpd/male_07_2.mdl","models/monolithservers/mpd/male_08_2.mdl","models/monolithservers/mpd/male_09_2.mdl"}
+CLASS.models = {"models/monolithservers/mpd/male_04_2.mdl","models/monolithservers/mpd/male_07_2.mdl","models/monolithservers/mpd/male_09_2.mdl"}
 CLASS.color = Color(75,75,75)
 
 function CLASS:Off()
@@ -53,7 +54,16 @@ function CLASS:On()
 	-- EasyAppearance put citizen clothing on a submaterial slot; clear it so the uniform shows
 	self:SetSubMaterial()
 	self:SetSkin(0)
-	for i = 0,self:GetNumBodyGroups() - 1 do self:SetBodygroup(i,0) end
+	self:SetBodyGroups("000000000000000000")
+
+	-- Apply again next tick in case the spawn appearance code runs after us
+	local mdl = self:GetModel()
+	timer.Simple(0,function()
+		if not IsValid(self) or self.PlayerClassName ~= CLASS_NAME then return end
+		self:SetModel(mdl)
+		self:SetSubMaterial()
+		self:SetBodyGroups("000000000000000000")
+	end)
 	self:SetPlayerColor(color:ToVector())
 
 	self:Give("weapon_hands")

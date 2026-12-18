@@ -438,11 +438,6 @@ function homicide.SyncRole(ply,teamID)
 end
 
 function homicide.PlayerDeath(ply,inf,att)
-    -- Let dead innocents know when they'll come back as police
-    if not ply.roleT and not homicide.police and ply:Team() ~= 1002 then
-        NotifySupportArrival(ply, roundTimeStart + roundTime)
-    end
-
     if (ply:IsAdmin() or (ply:GetUserGroup() == "operator") or (ply:GetUserGroup() == "tmod")) and ply:GetInfoNum("homicide_get",0) == 1 then
         local role = {{},{}}
 

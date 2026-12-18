@@ -442,12 +442,33 @@ function hg.CreateApperanceMenu(parent, onClose)
         self:SetLookAt(Vector(0, 0, camZ))
     end
 
+    -- Sponsor/staff playermodel (Playermodel tab). Kept apart from the citizen look above:
+    -- when one is picked you spawn as it, pick Default to go back to the citizen look.
+    local CanPM = hg.CanUsePlayermodel and hg.CanUsePlayermodel(LocalPlayer()) or false
+    local PM = {}
+    if CanPM and EasyAppearance and EasyAppearance.GetData then
+        local _, saved = EasyAppearance.GetData()
+        if istable(saved) and isstring(saved.strPlayermodel) and saved.strPlayermodel ~= "" then
+            PM.model = saved.strPlayermodel
+            PM.skin = tonumber(saved.iPlayermodelSkin) or 0
+            PM.bg = isstring(saved.strPlayermodelBodygroups) and saved.strPlayermodelBodygroups or ""
+        end
+    end
+    local showPM = false -- preview the playermodel while the Playermodel tab is open
+
     local function SetPreviewModel()
-        local mdl = APmodule.ResolveModel(ModelData())
+        local mdl = (showPM and PM.model) or APmodule.ResolveModel(ModelData())
         if mdl and view:GetModel() ~= mdl then view:SetModel(mdl) end
     end
 
     local function Dress(ent)
+        if showPM and PM.model then
+            ent:SetSubMaterial()
+            ent:SetSkin(PM.skin or 0)
+            ent:SetBodyGroups(PM.bg or "")
+            return
+        end
+
         local tMdl = ModelData()
         if not tMdl then return end
         local sex = SexIndex()
@@ -486,6 +507,7 @@ function hg.CreateApperanceMenu(parent, onClose)
     SetupPreview(view, Dress)
 
     function view:PostDrawModel(ent)
+        if showPM and PM.model then return end
         for _, key in ipairs(Appearance.AAttachments) do
             local data = hg.Accessories[key]
             if data and data.model then
@@ -751,8 +773,182 @@ function hg.CreateApperanceMenu(parent, onClose)
         end},
     }
 
+    --------------------------------------------------------------------
+    -- Playermodel tab (sponsors & staff): the playermodel selector
+    --------------------------------------------------------------------
+
+    local function PMLabel(parent, text, bold)
+        local l = vgui.Create("DLabel", parent)
+        l:Dock(TOP)
+        l:DockMargin(S(6), S(6), S(6), S(2))
+        l:SetFont(bold and "HGUI_Bold" or "HGUI_Text")
+        l:SetTextColor(bold and HGUI.TEXT or HGUI.TEXT_DIM)
+        l:SetText(text)
+        l:SizeToContentsY()
+        return l
+    end
+
+    local function PMSlider(parent, text, max, value, onChange)
+        local sl = vgui.Create("DNumSlider", parent)
+        sl:Dock(TOP)
+        sl:DockMargin(S(6), 0, S(6), 0)
+        sl:SetTall(S(22))
+        sl:SetText(text)
+        sl:SetMinMax(0, max)
+        sl:SetDecimals(0)
+        sl:SetValue(value)
+        if sl.Label then sl.Label:SetTextColor(HGUI.TEXT) sl.Label:SetFont("HGUI_Text") end
+        sl.OnValueChanged = function(_, v) onChange(math.Round(v)) end
+        return sl
+    end
+
+    local function BuildPlayermodelTab()
+        local scroll = vgui.Create("DScrollPanel", body)
+        scroll:Dock(FILL)
+        scroll.Paint = function(s2, pw, ph)
+            surface.SetDrawColor(HGUI.BORDER)
+            surface.DrawOutlinedRect(0, 0, pw, ph, 1)
+        end
+        HGUI.StyleScroll(scroll)
+
+        -- Default = no playermodel, use the citizen look from the other tabs
+        local default = scroll:Add("DButton")
+        default:Dock(TOP)
+        default:DockMargin(1, 1, 1, 0)
+        default:SetTall(S(26))
+        default:SetText("")
+        default.OnCursorEntered = HGUI.Hover
+
+        local customize = scroll:Add("DPanel")
+        customize:Dock(TOP)
+        customize.Paint = nil
+
+        local function BuildCustomize()
+            if not IsValid(customize) then return end
+            customize:Clear()
+
+            local ent = view.Entity
+            if not PM.model or not IsValid(ent) or ent:GetModel() ~= PM.model then
+                customize:SetTall(0)
+                return
+            end
+
+            local height = S(26)
+            PMLabel(customize, "Customize", true)
+
+            local groups = {}
+            for i = 0, ent:GetNumBodyGroups() - 1 do
+                groups[i] = tonumber(string.sub(PM.bg or "", i + 1, i + 1)) or 0
+            end
+            local function SaveGroups()
+                local str = ""
+                for i = 0, ent:GetNumBodyGroups() - 1 do str = str .. tostring(math.min(groups[i] or 0, 9)) end
+                PM.bg = str
+            end
+
+            local skins = ent:SkinCount() - 1
+            if skins > 0 then
+                PMSlider(customize, "Skin", skins, PM.skin or 0, function(v) PM.skin = v end)
+                height = height + S(22)
+            end
+
+            for i = 0, ent:GetNumBodyGroups() - 1 do
+                local count = ent:GetBodygroupCount(i) - 1
+                if count > 0 then
+                    local name = ent:GetBodygroupName(i)
+                    PMSlider(customize, name ~= "" and name or ("Bodygroup " .. i), math.min(count, 9), groups[i], function(v) groups[i] = v SaveGroups() end)
+                    height = height + S(22)
+                end
+            end
+
+            if height == S(26) then
+                PMLabel(customize, "This model has no skins or bodygroups.")
+                height = height + S(24)
+            end
+
+            customize:SetTall(height + S(6))
+        end
+
+        local function Pick(path)
+            PM.model = path
+            PM.skin = 0
+            PM.bg = ""
+            SetPreviewModel()
+            timer.Simple(0, BuildCustomize)
+        end
+
+        default.DoClick = function() HGUI.Click() Pick(nil) end
+        default.Paint = function(s2, pw, ph)
+            local selected = PM.model == nil
+            HGUI.PaintRow(s2, pw, ph, 1, selected and HGUI.YELLOW or nil)
+            draw.SimpleText("Default (use the citizen look from the other tabs)", "HGUI_Text", S(8), ph / 2, selected and color_black or HGUI.TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            return true
+        end
+
+        timer.Simple(0, BuildCustomize)
+
+        PMLabel(scroll:GetCanvas(), "Models", true)
+
+        local search = TextEntry(scroll:GetCanvas())
+        search:Dock(TOP)
+        search:DockMargin(S(6), 0, S(6), S(6))
+        search:SetPlaceholderText("Search models...")
+
+        local grid = scroll:Add("DIconLayout")
+        grid:Dock(TOP)
+        grid:DockMargin(S(6), 0, S(6), S(6))
+        grid:SetSpaceX(S(4))
+        grid:SetSpaceY(S(4))
+
+        local function Populate()
+            grid:Clear()
+            local filter = string.lower(string.Trim(search:GetValue() or ""))
+            local seen = {}
+
+            for name, path in SortedPairs(player_manager.AllValidModels()) do
+                local lpath = string.lower(path)
+                if seen[lpath] then continue end
+                if hg.IsPlayermodelBlacklisted and hg.IsPlayermodelBlacklisted(name, nil, LocalPlayer()) then continue end
+                if filter ~= "" and not string.find(string.lower(name), filter, 1, true) and not string.find(lpath, filter, 1, true) then continue end
+                seen[lpath] = true
+
+                local icon = grid:Add("SpawnIcon")
+                icon:SetSize(S(64), S(64))
+                icon:SetModel(path)
+                icon:SetTooltip(name)
+                icon.DoClick = function() HGUI.Click() Pick(lpath) end
+                icon.PaintOver = function(s2, pw, ph)
+                    if PM.model == lpath then
+                        surface.SetDrawColor(HGUI.YELLOW)
+                        surface.DrawOutlinedRect(0, 0, pw, ph, 2)
+                    end
+                end
+            end
+
+            grid:Layout()
+        end
+
+        search.OnChange = function()
+            timer.Create("hg_pm_search", 0.25, 1, function() if IsValid(grid) then Populate() end end)
+        end
+
+        Populate()
+    end
+
+    if CanPM then
+        Categories[#Categories + 1] = {
+            name = "Playermodel",
+            isPM = true,
+            desc = "Sponsor & staff: play as any playermodel. While one is picked you spawn as it instead of your citizen look. Press Apply to put it on.",
+            visible = function() return CanPM end,
+            build = BuildPlayermodelTab,
+        }
+    end
+
     local function ShowCategory(cat)
         current = cat
+        showPM = cat.isPM == true
+        SetPreviewModel()
         camFocus = cat.focus or "body"
         desc:SetText(cat.desc or "")
         body:Clear()
@@ -799,7 +995,15 @@ function hg.CreateApperanceMenu(parent, onClose)
         end
     end
 
-    ShowCategory(Categories[1])
+    -- opened straight to a tab (e.g. the C menu "Player Model" button)
+    local openTab = EasyAppearance and EasyAppearance.OpenTab
+    if EasyAppearance then EasyAppearance.OpenTab = nil end
+    local first = Categories[1]
+    for _, cat in ipairs(Categories) do
+        if cat.name == openTab and (not cat.visible or cat.visible()) then first = cat end
+    end
+
+    ShowCategory(first)
     timer.Simple(0, function() if IsValid(catList) then RebuildLeft() end end) -- after the preview model exists
 
     ------------------------------------------------------------------------
@@ -822,7 +1026,20 @@ function hg.CreateApperanceMenu(parent, onClose)
             net.WriteTable(Appearance)
         net.SendToServer()
 
-        LocalPlayer():ChatPrint("Appearance saved. It applies next time you spawn.")
+        if CanPM and EasyAppearance and EasyAppearance.SaveData then
+            -- playermodel pick (sent separately, the server answers in chat)
+            local _, data = EasyAppearance.GetData()
+            data = istable(data) and data or {}
+            data.strPlayermodel = PM.model
+            data.iPlayermodelSkin = PM.model and (PM.skin or 0) or nil
+            data.strPlayermodelBodygroups = PM.model and (PM.bg or "") or nil
+            EasyAppearance.SaveData(data)
+
+            net.Start("hg_playermodel_apply")
+            net.SendToServer()
+        else
+            LocalPlayer():ChatPrint("Appearance saved. It applies next time you spawn.")
+        end
         if onClose then onClose() end
     end
 

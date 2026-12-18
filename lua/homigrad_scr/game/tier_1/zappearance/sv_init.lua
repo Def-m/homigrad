@@ -231,12 +231,12 @@ local function ZA_SetAppearance(ply)
         return
     end
 
-    -- admins with "use custom model" on keep their playermodel
-    if not ply:IsBot() and ply:GetInfo("hg_usecustommodel") == "true" then
+    -- sponsors/staff with a playermodel picked in the Playermodel tab spawn as it
+    if not ply:IsBot() and hg.ApplyPlayermodel and hg.ApplyPlayermodel(ply) then
         APmodule.Clear(ply)
-        if original then return original(ply) end
         return
     end
+    ply.hg_WearingPlayermodel = nil
 
     ApplyAppearance(ply, nil, nil, nil, true)
 

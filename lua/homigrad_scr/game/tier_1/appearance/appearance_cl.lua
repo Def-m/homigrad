@@ -642,7 +642,14 @@ function EasyAppearance.BuildPanel( parent, onClose )
         catButtons[#catButtons + 1] = btn
     end
 
-    ShowCategory(Categories[1])
+    -- opened straight to a tab (e.g. the C menu "Player Model" button)
+    local openTab = EasyAppearance.OpenTab
+    EasyAppearance.OpenTab = nil
+    local first = Categories[1]
+    for _, cat in ipairs(Categories) do
+        if cat.name == openTab then first = cat end
+    end
+    ShowCategory(first)
 
     ------------------------------------------------------------------------
     -- Buttons
@@ -664,7 +671,14 @@ function EasyAppearance.BuildPanel( parent, onClose )
         end
 
         EasyAppearance.SaveData( Appearance )
-        LocalPlayer():ChatPrint("Appearance saved. It applies next time you spawn.")
+
+        if hg.CanUsePlayermodel(LocalPlayer()) then
+            -- sponsors/staff: put the playermodel on right away (the server answers in chat)
+            net.Start("hg_playermodel_apply")
+            net.SendToServer()
+        else
+            LocalPlayer():ChatPrint("Appearance saved. It applies next time you spawn.")
+        end
         if onClose then onClose() end
     end
 end
@@ -675,6 +689,16 @@ function EasyAppearance.Menu( ply )
 end
 
 concommand.Add("hg_appearance_menu",function()
+    EasyAppearance.Menu( LocalPlayer() )
+end)
+
+-- opens the Appearance menu on the Playermodel tab (sponsors & staff)
+concommand.Add("hg_playermodel_menu",function()
+    if not hg.CanUsePlayermodel(LocalPlayer()) then
+        LocalPlayer():ChatPrint("Only sponsors and staff can pick a playermodel.")
+        return
+    end
+    EasyAppearance.OpenTab = "Playermodel"
     EasyAppearance.Menu( LocalPlayer() )
 end)
 

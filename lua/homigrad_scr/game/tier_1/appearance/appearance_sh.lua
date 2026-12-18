@@ -13,6 +13,7 @@ hg = hg or {}
 local playermodelGroups = {
     sponsor = true,
     sponser = true,
+    vip = true,
     operator = true,
     tmod = true,
     trialmod = true,

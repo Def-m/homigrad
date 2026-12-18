@@ -379,7 +379,14 @@ local function ToggleMenu(toggle)
 		end)
 		appearanceMenu:SetIcon("icon16/user_suit.png")
 
-		-- the playermodel selector now lives in the Appearance menu (Playermodel tab)
+		-- playermodel selector (now part of the Appearance menu): sponsors & staff only
+		if hg.CanUsePlayermodel and hg.CanUsePlayermodel(LocalPlayer()) then
+			local plyModelMenu = plyMenu:AddOption("Player Model",function()
+				LocalPlayer():ConCommand("hg_playermodel_menu")
+				surface.PlaySound("UI/buttonclickrelease.wav")
+			end)
+			plyModelMenu:SetIcon("icon16/user_edit.png")
+		end
 
 		local EZarmor = LocalPlayer().EZarmor
 		if JMod.GetItemInSlot(EZarmor, "eyes") then

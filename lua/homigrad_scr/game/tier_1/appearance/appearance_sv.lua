@@ -6,6 +6,7 @@
 
 util.AddNetworkString("EasyAppearance_SendData")
 util.AddNetworkString("EasyAppearance_SendReqData")
+util.AddNetworkString("hg_playermodel_apply")
 
 EasyAppearance = EasyAppearance or {}
 
@@ -65,6 +66,19 @@ local function ApplyPlayermodel( ply )
     if not hg.CanUsePlayermodel( ply ) then return false end
 
     mdl = string.lower( mdl )
+
+    -- non-admins may only use real, registered playermodels (no NPC models or made-up paths)
+    if not ply:IsAdmin() then
+        local registered = false
+        for _, p in pairs( player_manager.AllValidModels() ) do
+            if string.lower( p ) == mdl then registered = true break end
+        end
+        if not registered then
+            ply:ChatPrint( "That model isn't a playermodel on this server, using your normal appearance." )
+            return false
+        end
+    end
+
     if hg.IsPlayermodelBlacklisted( nil, mdl, ply ) then
         ply:ChatPrint( "That playermodel is admin-only, using your normal appearance." )
         return false
@@ -75,12 +89,16 @@ local function ApplyPlayermodel( ply )
     end
 
     SetCustomModel( ply, mdl, math.floor( ply.hg_PlayermodelSkin or 0 ), ply.hg_PlayermodelBodygroups ~= "" and ply.hg_PlayermodelBodygroups or nil )
+    ply.hg_WearingPlayermodel = true
     EasyAppearance.SendRequest( ply )
     return true
 end
 
+hg.ApplyPlayermodel = ApplyPlayermodel
+
 function EasyAppearance.SetAppearance( ply )
     if ApplyPlayermodel( ply ) then return end
+    ply.hg_WearingPlayermodel = nil
 
     do
         EasyAppearance.SendRequest( ply )
@@ -114,3 +132,48 @@ function EasyAppearance.SetAppearance( ply )
         EasyAppearance.SendRequest( ply )
     end
 end
+
+
+-- Apply pressed in the Appearance menu: sponsors/staff get their playermodel right away
+-- (the appearance data is sent just before this, net messages arrive in order)
+net.Receive( "hg_playermodel_apply", function( len, ply )
+    if ( ply.hg_NextPMApply or 0 ) > CurTime() then return end
+    ply.hg_NextPMApply = CurTime() + 2
+
+    if not hg.CanUsePlayermodel( ply ) then
+        ply:ChatPrint( "Only sponsors and staff can pick a playermodel." )
+        return
+    end
+
+    if not ply:Alive() or ply:Team() == 1002 then
+        ply:ChatPrint( "Playermodel saved. It applies when you spawn." )
+        return
+    end
+
+    if IsValid( ply.FakeRagdoll ) then
+        ply:ChatPrint( "Playermodel saved. Get up first to put it on now, or it applies when you spawn." )
+        return
+    end
+
+    if ply.PlayerClassName and ply.PlayerClassName ~= "" and ply.PlayerClassName ~= "none" then
+        ply:ChatPrint( "Playermodel saved. It applies next time you spawn (you're in a uniform right now)." )
+        return
+    end
+
+    if ply.hg_Playermodel then
+        if ApplyPlayermodel( ply ) then
+            if hg.Appearance and hg.Appearance.Clear then hg.Appearance.Clear( ply ) end
+            ply:ChatPrint( "Playermodel set: " .. ply.hg_Playermodel )
+        end
+    elseif ply.hg_WearingPlayermodel then
+        EasyAppearance.SetAppearance( ply )
+        ply:ChatPrint( "Back to your normal appearance." )
+    else
+        ply:ChatPrint( "Appearance saved. It applies next time you spawn." )
+    end
+end )
+
+concommand.Add( "hg_playermodel_debug", function( ply )
+    if not IsValid( ply ) then return end
+    ply:ChatPrint( "group: " .. ply:GetUserGroup() .. " | can use playermodels: " .. tostring( hg.CanUsePlayermodel( ply ) ) .. " | saved playermodel: " .. tostring( ply.hg_Playermodel ) )
+end )

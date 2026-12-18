@@ -63,6 +63,7 @@ HG_RegisterKeybind("fake", "Ragdoll / Get up", KEY_G)
 HG_RegisterKeybind("leanleft", "Lean left", KEY_Z, "Hold")
 HG_RegisterKeybind("leanright", "Lean right", KEY_X, "Hold")
 HG_RegisterKeybind("vomit", "Vomit", KEY_B)
+HG_RegisterKeybind("suicide", "Suicide", KEY_NONE, "Toggles putting your gun to your head. Unbound by default.")
 
 -- Binds that just run a console command when pressed.
 -- Skipped if the same key is already console-bound to that command
@@ -70,6 +71,7 @@ HG_RegisterKeybind("vomit", "Vomit", KEY_B)
 local commandBinds = {
 	fake = "fake",
 	vomit = "vomit",
+	suicide = "suicide",
 }
 
 local wasDown = {}

@@ -1,6 +1,22 @@
 
 hg.GuiltTable = hg.GuiltTable or {}
 
+-- GuiltLogic below only decides what counts as wrongful damage. The number players see and
+-- get punished by is karma (karma_sv.lua), shown as "Guilt" on the scoreboard. This internal
+-- guilt value isn't shown or punished anymore.
+local GUILT_MAX = 100
+
+function hg.GuiltGet(ply)
+	return math.Clamp(tonumber(ply.Guilt) or 0, 0, GUILT_MAX)
+end
+
+function hg.GuiltSet(ply, value)
+	value = math.Clamp(tonumber(value) or 0, 0, GUILT_MAX)
+	ply.Guilt = value
+	ply:SetNWFloat("Guilt", value)
+end
+
+
 function GuiltLogic(ply, att, dmgInfo, dontApply)
 	--if ply.RoundGuilt > 10 then return end
 	if att == ply then return end
@@ -37,7 +53,7 @@ function GuiltLogic(ply, att, dmgInfo, dontApply)
 
 			local add_final = hg.GuiltTable[att][ply] - oldguilt
 
-			att.Guilt = (att.Guilt or 0) + add_final
+			hg.GuiltSet(att, hg.GuiltGet(att) + add_final)
 
 			-- Karma system (karma_sv.lua) listens for this
 			hook.Run("HG_GuiltAdded", att, ply, add_final, dmgInfo, hg.GuiltIsShove == true)
@@ -56,13 +72,6 @@ hook.Add("HomigradStartRound","Guilt",function()
 	hg.GuiltTable = {}
 end)
 
-local validUserGroup = {
-	superadmin = true,
-	admin = true,
-	megapenis = true,
-	servermanager = true,
-	owner = true,
-}
 
 COMMANDS.noguilt = {function(ply,args)
 	if not ply:IsAdmin() then return end
@@ -82,33 +91,21 @@ COMMANDS.fake = {function(ply,args)
 	end
 end,1}
 
+-- Old separate 100% guilt slay is gone; punishment happens when karma hits 0 (karma_sv.lua).
+-- Kept as a no-op because game modes still call it.
 function GuiltCheck(att,ply)
-	guiltVal = 100
-
-	if att.Guilt >= guiltVal then
-		att.Guilt = 0
-		
-		if not att:HasGodMode() and att:Alive() then
-			--RunConsoleCommand("ulx","asay","[AUTOMATED] "..att:Name().." has exceeded their guilt of 100%. They are on team "..tostring(att:Team()))
-			--print("[GUILT CHECK] "..att:Name().." has exceeded their guilt of 100%. They are on team "..tostring(att:Team()))
-			if not validUserGroup[att:GetUserGroup()] then
-				att:Kill()
-				RunConsoleCommand("ulx","tsay",":<clr:red>[GUILT] "..att:Name().." has been slayed for exceeding their guilt of 100%.")
-				return
-			else
-				return
-			end
-		end
-	end
 end
 
+-- HOOK_MONITOR_HIGH (ULib) runs this before every other HomigradDamage hook, so another
+-- hook returning a value or erroring can't stop guilt from being counted.
 hook.Add("HomigradDamage","guilt-logic",function(ply,hitGroup,dmgInfo,rag)
 	local att = ply.LastAttacker
 
-	if ply and att then
-		GuiltLogic(ply,att,dmgInfo)
+	if IsValid(ply) and IsValid(att) and att:IsPlayer() then
+		local ok, err = pcall(GuiltLogic,ply,att,dmgInfo)
+		if not ok then ErrorNoHalt("[homigrad] guilt error: " .. tostring(err) .. "\n") end
 	end
-end)
+end, HOOK_MONITOR_HIGH)
 
 hook.Add("Should Fake Collide","guilt",function(ply,hitEnt,data)
 	if hitEnt == game.GetWorld() then return end
@@ -126,63 +123,17 @@ hook.Add("Should Fake Collide","guilt",function(ply,hitEnt,data)
 end)
 
 hook.Add("Player Spawn","guiltasdd",function(ply)
-	ply.Guilt = ply.Guilt or 0
-	if not validUserGroup[ply:GetUserGroup()] then
-		ply:ChatPrint("Your guilt is currently at " .. tostring(math.Round(ply.Guilt,0)) .. "% out of 100%")
-	end
 	ply.RoundGuilt = 0
 end)
-
-hook.Add("PlayerInitialSpawn","lololo",function(ply)
-	ply.Guilt = ply:GetPData("Guilt") or 0
-end)
-
---[[local function Seizure(ply)
-	ply.Seizure = true
-	ply:ChatPrint("У тебя приступ.")
-	if not IsValid(ply.FakeRagdoll) then
-		Faking(ply)
-	end
-	timer.Create("seizure"..ply:EntIndex(),math.random(7,15),1,function()
-		if ply:IsValid() and ply:Alive() then
-			ply:Kill()
-		end
-	end)
-end]]--
 
 hook.Add("PlayerSpawn","guilt",function(ply)
 	if PLYSPAWN_OVERRIDE then return end
 	ply.DontGuiltProtect = nil
 	ply.Seizure = false
-	ply.Guilt = ply.Guilt or 0
-	--ply:ChatPrint("Your guilt is currently at " .. tostring(math.floor(ply.Guilt + 0.5)) .. "% out of 100%")
-	--[[if ply.Guilt > 30 then
-		timer.Create("seizure"..ply:EntIndex(),math.random(30,50),1, function()
-			Seizure(ply)
-		end)
-	end]]--
+	hg.GuiltSet(ply, 0)
 end)
 
-hook.Add("PlayerDisconnected","guiltasd",function(ply)
-	ply:SetPData("Guilt",ply.Guilt)
-end)
-
-hook.Add("Player Think","guilt reduction",function(ply,time)
-	ply.GuiltReductionCooldown = ply.GuiltReductionCooldown or time
-
-	if ply.GuiltReductionCooldown < time then
-		ply.GuiltReductionCooldown = time + 5
-		ply.Guilt = math.max((ply.Guilt or 0) - 1,0)
-	end
-end)
-
-concommand.Add("hg_getguilt",function(ply)
-	local text = "Guilt information\n"
-
-	for i,ply in player.Iterator() do
-		text = text .. ply:Name() .. "\t\t\t\t" .. ply.Guilt .. "\n"
-	end
-
-	ply:ConsolePrint(text)
-	ply:ChatPrint(text)
-end)
+-- !guilt: same as !karma
+COMMANDS.guilt = {function(ply,args)
+	if COMMANDS.karma then return COMMANDS.karma[1](ply,args) end
+end,0}

@@ -724,6 +724,9 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 	rag:SetNWEntity("RagdollOwner", self)
 	rag:SetNWString("EA_Attachments", self:GetNWString("EA_Attachments", nil))
 
+	-- Z-City appearance: clothes, face, gloves and accessories carry over to the ragdoll
+	if hg and hg.Appearance and hg.Appearance.ApplyRagdoll then hg.Appearance.ApplyRagdoll(rag, self) end
+
 	local vel = self:GetVelocity() --+ (force or vector_origin) * 10
 
 	local phys_bone = nil

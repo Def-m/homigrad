@@ -1,7 +1,8 @@
 -- Karma system (modelled on Chudmorse / Z-City's guilt + karma)
 -- Karma: 0..120, starts at 100, saved per player. Wrongful damage (as decided by homigrad's
 -- GuiltLogic) costs karma, victims get some back, players can forgive, karma slowly regenerates,
--- and hitting 0 karma gets you temporarily banned.
+-- and hitting 0 karma gets you a random guilt kill (guiltkills_sv.lua).
+-- Karma IS guilt: the scoreboard "Guilt" column shows this number.
 
 hg = hg or {}
 hg.Karma = hg.Karma or {}
@@ -15,8 +16,7 @@ K.MaxVictimCompensation = 30  -- most karma a victim can get back per round
 K.RegenInterval = 120         -- seconds between passive karma regen ticks
 
 local cvEnabled = CreateConVar("hg_karma_enabled", "1", FCVAR_ARCHIVE, "Enable the karma system", 0, 1)
-local cvBan = CreateConVar("hg_karma_ban", "1", FCVAR_ARCHIVE, "Ban players whose karma drops to 0", 0, 1)
-local cvBanTime = CreateConVar("hg_karma_bantime", "60", FCVAR_ARCHIVE, "Minutes to ban for 0 karma", 0)
+local cvBan = CreateConVar("hg_karma_ban", "1", FCVAR_ARCHIVE, "Guilt-kill players whose karma drops to 0", 0, 1)
 
 util.AddNetworkString("hg_karma_forgive_menu")
 util.AddNetworkString("hg_karma_forgive")
@@ -74,26 +74,41 @@ end)
 -- Karma loss
 -------------------------------------------------------------------------------
 
+-- Hitting 0: instead of a kick/ban you die with a random guilt kill (guiltkills_sv.lua)
+local cvReset = CreateConVar("hg_karma_punish_reset", "50", FCVAR_ARCHIVE, "Karma you get back after the guilt kill at 0", 1, 120)
+local cvPunishAdmins = CreateConVar("hg_karma_punish_admins", "1", FCVAR_ARCHIVE, "Also guilt-kill admins when they hit 0", 0, 1)
+
 local function KarmaBan(ply)
-	if not cvBan:GetBool() or IsAdm(ply) then
-		ply:ChatPrint("Your karma hit 0. (Not banned: admin or karma bans are off.)")
+	if not cvBan:GetBool() then
+		ply:ChatPrint("Your guilt hit 0. (Not punished: hg_karma_ban is 0.)")
 		return
 	end
 
-	-- Come back with a little karma, not 0
-	K.Set(ply, 10, true)
+	if IsAdm(ply) and not cvPunishAdmins:GetBool() then
+		ply:ChatPrint("Your guilt hit 0. (Not punished: you're an admin and hg_karma_punish_admins is 0.)")
+		return
+	end
 
-	local steamID, name = ply:SteamID(), ply:Name()
-	local minutes = cvBanTime:GetInt()
+	-- Back up a bit so the next hit doesn't instantly kill them again
+	K.Set(ply, cvReset:GetFloat(), true)
+	K.UpdateScoreboard(ply)
 
-	timer.Create("hg_karma_ban" .. ply:EntIndex(), 0, 1, function()
-		PrintMessage(HUD_PRINTTALK, "Player " .. name .. " has been banned for " .. minutes .. " minutes for having too low karma.")
+	local name = ply:Name()
 
-		if ULib and ULib.addBan then
-			ULib.addBan(steamID, minutes, "Kicked and banned for having too low karma.", name, "System")
-		elseif IsValid(ply) then
-			ply:Ban(minutes, false)
-			ply:Kick("Your karma is too low. Try again in " .. minutes .. " minutes.")
+	-- Next tick so we're not killing them in the middle of a damage hook
+	timer.Simple(0, function()
+		if not IsValid(ply) or not ply:Alive() or ply.GuiltPunishing then return end
+
+		local killName = hg.GuiltPunish and hg.GuiltPunish(ply)
+		if not killName then
+			ply:Kill()
+			killName = "Slay"
+		end
+
+		if ULib then
+			RunConsoleCommand("ulx","tsay",":<clr:red>[GUILT] " .. name .. " hit 0 guilt. Punishment: " .. killName)
+		else
+			PrintMessage(HUD_PRINTTALK, "[GUILT] " .. name .. " hit 0 guilt. Punishment: " .. killName)
 		end
 	end)
 end
@@ -184,7 +199,7 @@ hook.Add("PlayerSpawn", "hg_karma_msg", function(ply)
 	ply:ChatPrint("Your current karma is " .. k)
 
 	if k < 35 then
-		ply:ChatPrint("Your karma is low. Stop hurting innocent players or you will be banned at 0.")
+		ply:ChatPrint("Your karma is low. Stop hurting innocent players or you will be killed at 0.")
 	end
 end)
 

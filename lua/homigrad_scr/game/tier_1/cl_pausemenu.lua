@@ -314,6 +314,12 @@ function Pages.Appearance(page, menu)
 	page.plain = true
 	page:DockPadding(0, 0, 0, 0)
 
+	-- Z-City appearance editor (lua/homigrad_scr/game/tier_1/zappearance), unless turned off with hg_zappearance 0
+	if hg and hg.CreateApperanceMenu and hg.Appearance and hg.Appearance.Enabled and hg.Appearance.Enabled() then
+		hg.CreateApperanceMenu(page, function() menu:ShowPage(nil) end)
+		return
+	end
+
 	if not (EasyAppearance and EasyAppearance.BuildPanel) then return end
 	EasyAppearance.BuildPanel(page, function() menu:ShowPage(nil) end)
 end

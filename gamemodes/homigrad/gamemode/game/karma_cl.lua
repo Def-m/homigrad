@@ -37,7 +37,7 @@ OpenForgiveMenu = function(list)
 	local w = math.min(S(560), ScrW() - 40)
 	local h = math.Clamp(S(80) + math.max(count, 1) * rowH + S(20), S(160), S(480))
 
-	local frame, body = HGUI.Frame("Karma", w, h)
+	local frame, body = HGUI.Frame("GUILT", w, h)
 	forgiveMenu = frame
 
 	HGUI.Header(body, count == 0 and "This round" or "People who hurt you")
@@ -72,7 +72,7 @@ OpenForgiveMenu = function(list)
 			draw.SimpleText(name .. " " .. harmText(amount) .. ".", "HGUI_Text", S(8), ph / 2, HGUI.TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 
-		local btn = HGUI.Button(row, "Forgive (+" .. math.Round(amount, 1) .. " karma)", "primary")
+		local btn = HGUI.Button(row, "Forgive (-" .. math.Round(amount, 1) .. " guilt)", "primary")
 		btn:Dock(RIGHT)
 		btn:DockMargin(0, S(5), S(6), S(5))
 		btn:SetWide(S(170))
@@ -146,5 +146,5 @@ net.Receive("hg_karma_get", function()
 		text = text .. "\t" .. net.ReadString() .. "'s karma is " .. math.Round(net.ReadFloat(), 2) .. "\n"
 	end
 	MsgC(color_white, text)
-	chat.AddText(COL_RED, "[Karma] ", COL_TEXT, "Printed everyone's karma to console.")
+	chat.AddText(COL_RED, "[Guilt] ", COL_TEXT, "Printed everyone's karma to console.")
 end)

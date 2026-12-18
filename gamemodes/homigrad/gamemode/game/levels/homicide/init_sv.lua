@@ -507,6 +507,8 @@ function homicide.ShouldDiscordInput(ply,text)
 end
 
 function homicide.GuiltLogic(ply,att,dmgInfo)
-    return ply.roleT == att.roleT and 1 or 0
+    -- roleT can be nil or false for innocents, so compare as booleans
+    -- (nil == false is false in Lua, which used to make civ-on-civ damage give 0 guilt)
+    return (ply.roleT and true or false) == (att.roleT and true or false) and 1 or 0
 end
 

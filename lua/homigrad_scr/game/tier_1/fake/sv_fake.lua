@@ -58,6 +58,14 @@ function Faking(ply,force)
 		
 		local rag = ply:CreateRagdoll(attacker,dmgInfo,force)
 
+		-- No usable ragdoll (e.g. server can't load this model): don't half-fake the player
+		if not IsValid(rag) then
+			ply:SetNWBool("fake",false)
+			ply:DrawViewModel(true)
+			ply:DrawWorldModel(true)
+			return
+		end
+
 		if IsValid(veh) then
 			rag:GetPhysicsObject():SetVelocity(veh:GetPhysicsObject():GetVelocity() * 5)
 		end
@@ -83,7 +91,7 @@ function Faking(ply,force)
 			
 			local bull = rag.bull
 
-			local eyeatt = rag:GetAttachment(rag:LookupAttachment("eyes"))
+			local eyeatt = rag:GetAttachment(rag:LookupAttachment("eyes")) or {Pos = rag:GetPos() + Vector(0,0,10)}
 			local bodyphy = rag:GetPhysicsObjectNum(10)
 			bull:SetPos(eyeatt.Pos)
 			--bull:SetPos( eyeatt.Pos + eyeatt.Ang:Up() * 3.5 )
@@ -341,6 +349,7 @@ hook.Add("DoPlayerDeath","blad",function(ply,att,dmginfo)
 	
 	if not IsValid(rag) then
 		rag = ply:CreateRagdoll(att,dmginfo)
+		if not IsValid(rag) then return end
 		ply:SetNWEntity("Ragdoll",rag)
 	end
 
@@ -488,19 +497,28 @@ function Stun(Entity)
 end
 
 
+-- Tells a ragdolled player why they can't get up (homigrad used to refuse silently)
+local function CantGetUp(ply, reason)
+	if not IsValid(ply:GetNWEntity("Ragdoll")) then return end -- only explain failed get-ups
+	if (ply.hg_GetUpMsg or 0) > CurTime() then return end
+	ply.hg_GetUpMsg = CurTime() + 1.5
+	ply:ChatPrint("Can't get up: " .. reason)
+end
+
 concommand.Add("fake",function(ply)
 	if timer.Exists("faketimer"..ply:EntIndex()) then return nil end
-	if timer.Exists("StunTime"..ply:EntIndex()) then return nil end
-	if ply:GetNWEntity("Ragdoll").isheld==true then return nil end
-	if ply.Seizure then return end
+	if timer.Exists("StunTime"..ply:EntIndex()) then CantGetUp(ply,"you're stunned.") return nil end
+	if ply:GetNWEntity("Ragdoll").isheld==true then CantGetUp(ply,"someone is holding you.") return nil end
+	if ply.Seizure then CantGetUp(ply,"you're having a seizure.") return end
 
-	if ply.brokenspine then return nil end
-	if IsValid(ply:GetNWEntity("Ragdoll")) and ply:GetNWEntity("Ragdoll"):GetVelocity():Length()>300 then return nil end
-	if IsValid(ply:GetNWEntity("Ragdoll")) and table.Count(constraint.FindConstraints( ply:GetNWEntity("Ragdoll"), 'Rope' ))>0 then return nil end
+	if ply.brokenspine then CantGetUp(ply,"your spine is broken.") return nil end
+	if IsValid(ply:GetNWEntity("Ragdoll")) and ply:GetNWEntity("Ragdoll"):GetVelocity():Length()>300 then CantGetUp(ply,"you're moving too fast.") return nil end
+	if IsValid(ply:GetNWEntity("Ragdoll")) and table.Count(constraint.FindConstraints( ply:GetNWEntity("Ragdoll"), 'Rope' ))>0 then CantGetUp(ply,"you're tied up.") return nil end
 
 	--if IsValid(ply:GetNWEntity("Ragdoll")) and table.Count(constraint.FindConstraints( ply:GetNWEntity("Ragdoll"), 'Weld' ))>0 then return nil end
 
-	if ply.pain>(250*(ply.Blood/5000))+(ply:GetNWInt("SharpenAMT")*5) or ply.Blood<3000 then return end
+	if ply.Blood<3000 then CantGetUp(ply,"you've lost too much blood.") return end
+	if ply.pain>(250*(ply.Blood/5000))+(ply:GetNWInt("SharpenAMT")*5) then CantGetUp(ply,"you're in too much pain (" .. math.Round(ply.pain) .. "). Wait for it to go down.") return end
 
 	timer.Create("faketimer"..ply:EntIndex(), 2, 1, function() end)
 
@@ -682,6 +700,14 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 	rag:SetSkin(self:GetSkin())
 	rag:Spawn()
 
+	-- The server couldn't load this model (no physics). A ragdoll like that flies off on its own
+	-- and leaves the player stuck, so don't make one at all.
+	if rag:GetPhysicsObjectCount() == 0 then
+		MsgC(Color(255,80,80), "[homigrad] Can't ragdoll " .. self:Nick() .. ": the server can't load model " .. self:GetModel() .. "\n")
+		rag:Remove()
+		return
+	end
+
 	rag:CallOnRemove("huyhjuy",function() self.firstrag = false end)
 	rag:CallOnRemove("huy2ss",function()
 		if not rag.unfaked and RagdollOwner(rag) then
@@ -739,8 +765,11 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 
 	local armors = {}
 
-	for id,info in pairs(self.EZarmor.items) do
-		local ent = CreateArmor(rag,info)
+	for id,info in pairs(self.EZarmor and self.EZarmor.items or {}) do
+		local ok, ent = pcall(CreateArmor,rag,info)
+		if not ok then ErrorNoHalt("[homigrad] ragdoll armor failed: " .. tostring(ent) .. "\n") continue end
+		if not IsValid(ent) then continue end
+
 		ent.armorID = id
 		ent.ragdoll = rag
 		ent.Owner = self
@@ -897,13 +926,15 @@ hook.Add("Player Think","FakeControl",function(ply,time) --управление 
 	local head = rag:GetPhysicsObjectNum( rag:TranslateBoneToPhysBone(rag:LookupBone( "ValveBiped.Bip01_Head1" )) )
 	rag:SetFlexWeight(9,0)
 	
-	local dist = (rag:GetAttachment(rag:LookupAttachment( "eyes" )).Ang:Forward()*10000):Distance(ply:GetAimVector()*10000)
-	local distmod = math.Clamp(1-(dist/20000),0.1,1)
-	local lookat = LerpVector(distmod,rag:GetAttachment(rag:LookupAttachment( "eyes" )).Ang:Forward()*100000,ply:GetAimVector()*100000)
 	local attachment = rag:GetAttachment( rag:LookupAttachment( "eyes" ) )
-	local LocalPos, LocalAng = WorldToLocal( lookat, Angle( 0, 0, 0 ), attachment.Pos, attachment.Ang )
+	if attachment then
+		local dist = (attachment.Ang:Forward()*10000):Distance(ply:GetAimVector()*10000)
+		local distmod = math.Clamp(1-(dist/20000),0.1,1)
+		local lookat = LerpVector(distmod,attachment.Ang:Forward()*100000,ply:GetAimVector()*100000)
+		local LocalPos, LocalAng = WorldToLocal( lookat, Angle( 0, 0, 0 ), attachment.Pos, attachment.Ang )
 
-	if !ply.unconscious then rag:SetEyeTarget( LocalPos ) else rag:SetEyeTarget( Vector(0,0,0) ) end
+		if !ply.unconscious then rag:SetEyeTarget( LocalPos ) else rag:SetEyeTarget( Vector(0,0,0) ) end
+	end
 
 	if ply:Alive() then
 		if !ply.unconscious then

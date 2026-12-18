@@ -226,6 +226,13 @@ local function SetupPreview(view, getAppearance, getSex)
         ent:SetEyeTarget(self:GetCamPos())
         ent:InvalidateBoneCache()
 
+        -- custom playermodel: skin + bodygroups
+        local app = getAppearance()
+        if app.strPlayermodel then
+            ent:SetSkin(app.iPlayermodelSkin or 0)
+            ent:SetBodyGroups(app.strPlayermodelBodygroups or "")
+        end
+
         -- clothing
         ent:SetSubMaterial()
         local info = Models[ent:GetModel()]
@@ -361,22 +368,13 @@ function EasyAppearance.BuildPanel( parent, onClose )
         end},
     }
 
-    -- Sponsors and staff can play as any installed playermodel
+    -- Sponsors and staff: the playermodel selector, merged in here
     if hg.CanUsePlayermodel(LocalPlayer()) then
-        table.insert(Categories, 1, {name = "Playermodel", desc = "Sponsor & staff: play as any playermodel. Default uses the Model + Clothing tabs.", field = "strPlayermodel", list = function()
-            local t = {{"Default (citizen)", nil}}
-            local seen = {}
-            for name, path in SortedPairs(player_manager.AllValidModels()) do
-                path = string.lower(path)
-                if not seen[path] and not hg.IsPlayermodelBlacklisted(name, nil, LocalPlayer()) then
-                    seen[path] = true
-                    t[#t + 1] = {name, path}
-                end
-            end
-            return t
-        end})
+        Categories[#Categories + 1] = {name = "Playermodel", desc = "Sponsor & staff: play as any playermodel. Pick Default to go back to the Model + Clothing tabs.", custom = true}
     else
         Appearance.strPlayermodel = nil
+        Appearance.iPlayermodelSkin = nil
+        Appearance.strPlayermodelBodygroups = nil
     end
 
     local current
@@ -399,11 +397,180 @@ function EasyAppearance.BuildPanel( parent, onClose )
     HGUI.StyleScroll(optionList)
 
     local catButtons = {}
+    local BuildPlayermodelPage
+
+    --------------------------------------------------------------------
+    -- Playermodel page (what the old playermodel_selector did):
+    -- search, model grid, skin + bodygroups for the picked model
+    --------------------------------------------------------------------
+
+    local function Label(parent, text)
+        local l = parent:Add("DLabel")
+        l:Dock(TOP)
+        l:DockMargin(S(6), S(6), S(6), S(2))
+        l:SetFont("HGUI_Bold")
+        l:SetTextColor(HGUI.TEXT)
+        l:SetText(text)
+        l:SizeToContentsY()
+        return l
+    end
+
+    local function Slider(parent, text, max, value, onChange)
+        local sl = parent:Add("DNumSlider")
+        sl:Dock(TOP)
+        sl:DockMargin(S(6), 0, S(6), 0)
+        sl:SetTall(S(22))
+        sl:SetText(text)
+        sl:SetMinMax(0, max)
+        sl:SetDecimals(0)
+        sl:SetValue(value)
+        if sl.Label then sl.Label:SetTextColor(HGUI.TEXT) sl.Label:SetFont("HGUI_Text") end
+        sl.OnValueChanged = function(_, v) onChange(math.Round(v)) end
+        return sl
+    end
+
+    local customizeBox
+
+    local function BuildCustomize()
+        if not IsValid(customizeBox) then return end
+        customizeBox:Clear()
+
+        local ent = view.Entity
+        if not Appearance.strPlayermodel or not IsValid(ent) then
+            customizeBox:SetTall(0)
+            return
+        end
+
+        Label(customizeBox, "Customize")
+        local height = S(26)
+
+        local groups = {}
+        for i = 0, ent:GetNumBodyGroups() - 1 do
+            groups[i] = tonumber(string.sub(Appearance.strPlayermodelBodygroups or "", i + 1, i + 1)) or 0
+        end
+        local function SaveGroups()
+            local str = ""
+            for i = 0, ent:GetNumBodyGroups() - 1 do str = str .. tostring(math.min(groups[i] or 0, 9)) end
+            Appearance.strPlayermodelBodygroups = str
+        end
+
+        local rows = 0
+        local skins = ent:SkinCount() - 1
+        if skins > 0 then
+            Slider(customizeBox, "Skin", skins, Appearance.iPlayermodelSkin or 0, function(v) Appearance.iPlayermodelSkin = v end)
+            rows = rows + 1
+            height = height + S(22)
+        end
+
+        for i = 0, ent:GetNumBodyGroups() - 1 do
+            local count = ent:GetBodygroupCount(i) - 1
+            if count > 0 then
+                local name = ent:GetBodygroupName(i)
+                Slider(customizeBox, name ~= "" and name or ("Bodygroup " .. i), math.min(count, 9), groups[i], function(v) groups[i] = v SaveGroups() end)
+                rows = rows + 1
+                height = height + S(22)
+            end
+        end
+
+        if rows == 0 then
+            local l = Label(customizeBox, "This model has no skins or bodygroups.")
+            l:SetFont("HGUI_Text")
+            l:SetTextColor(HGUI.TEXT_DIM or HGUI.TEXT)
+            height = height + S(24)
+        end
+
+        customizeBox:SetTall(height + S(6))
+    end
+
+    local function PickPlayermodel(path)
+        Appearance.strPlayermodel = path
+        Appearance.iPlayermodelSkin = 0
+        Appearance.strPlayermodelBodygroups = ""
+        SetPreviewModel()
+        timer.Simple(0, BuildCustomize)
+    end
+
+    BuildPlayermodelPage = function()
+        -- Default button
+        local default = optionList:Add("DButton")
+        default:Dock(TOP)
+        default:DockMargin(1, 0, 1, 0)
+        default:SetTall(S(26))
+        default:SetText("")
+        default.OnCursorEntered = HGUI.Hover
+        default.DoClick = function() HGUI.Click() PickPlayermodel(nil) end
+        default.Paint = function(s2, pw, ph)
+            local selected = Appearance.strPlayermodel == nil
+            HGUI.PaintRow(s2, pw, ph, 1, selected and HGUI.YELLOW or nil)
+            draw.SimpleText("Default (citizen)", "HGUI_Text", S(8), ph / 2, selected and color_black or HGUI.TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            return true
+        end
+
+        customizeBox = optionList:Add("DPanel")
+        customizeBox:Dock(TOP)
+        customizeBox:DockMargin(0, 0, 0, 0)
+        customizeBox:DockPadding(0, 0, 0, S(4))
+        customizeBox.Paint = nil
+        BuildCustomize()
+
+        Label(optionList, "Models")
+
+        local search = optionList:Add("DTextEntry")
+        search:Dock(TOP)
+        search:DockMargin(S(6), 0, S(6), S(6))
+        search:SetTall(S(22))
+        search:SetPlaceholderText("Search models...")
+
+        local grid = optionList:Add("DIconLayout")
+        grid:Dock(TOP)
+        grid:DockMargin(S(6), 0, S(6), S(6))
+        grid:SetSpaceX(S(4))
+        grid:SetSpaceY(S(4))
+
+        local function Populate()
+            grid:Clear()
+            local filter = string.lower(string.Trim(search:GetValue() or ""))
+            local seen = {}
+
+            for name, path in SortedPairs(player_manager.AllValidModels()) do
+                local lpath = string.lower(path)
+                if not seen[lpath] and not hg.IsPlayermodelBlacklisted(name, nil, LocalPlayer())
+                    and (filter == "" or string.find(string.lower(name), filter, 1, true) or string.find(lpath, filter, 1, true)) then
+                    seen[lpath] = true
+
+                    local icon = grid:Add("SpawnIcon")
+                    icon:SetSize(S(64), S(64))
+                    icon:SetModel(path)
+                    icon:SetTooltip(name)
+                    icon.DoClick = function() HGUI.Click() PickPlayermodel(lpath) end
+                    icon.PaintOver = function(s2, pw, ph)
+                        if Appearance.strPlayermodel == lpath then
+                            surface.SetDrawColor(HGUI.YELLOW)
+                            surface.DrawOutlinedRect(0, 0, pw, ph, 2)
+                        end
+                    end
+                end
+            end
+
+            grid:Layout()
+        end
+
+        search.OnChange = function()
+            timer.Create("hg_pm_search", 0.25, 1, function() if IsValid(grid) then Populate() end end)
+        end
+
+        Populate()
+    end
 
     local function ShowCategory(cat)
         current = cat
         desc:SetText(cat.desc)
         optionList:Clear()
+
+        if cat.custom then
+            BuildPlayermodelPage()
+            return
+        end
 
         local entries = cat.list()
         for i, entry in ipairs(entries) do
@@ -423,6 +590,8 @@ function EasyAppearance.BuildPanel( parent, onClose )
                     SetPreviewModel()
                 elseif cat.name == "Model" then
                     Appearance.strPlayermodel = nil
+                    Appearance.iPlayermodelSkin = nil
+                    Appearance.strPlayermodelBodygroups = nil
                     -- male and female outfits have different names
                     local sex = CurrentSex()
                     if Appearance.strColthesStyle and Appearance.strColthesStyle ~= "Random" and not EasyAppearance.Appearances[sex][Appearance.strColthesStyle] then
@@ -551,7 +720,11 @@ net.Receive( "EasyAppearance_SendReqData", function()
     -- keep a sponsor/staff playermodel even with random appearance on
     if bRandom then
         local _, saved = EasyAppearance.GetData()
-        if istable( saved ) and saved.strPlayermodel then tAppearanceData.strPlayermodel = saved.strPlayermodel end
+        if istable( saved ) and saved.strPlayermodel then
+            tAppearanceData.strPlayermodel = saved.strPlayermodel
+            tAppearanceData.iPlayermodelSkin = saved.iPlayermodelSkin
+            tAppearanceData.strPlayermodelBodygroups = saved.strPlayermodelBodygroups
+        end
     end
 
     EasyAppearance.SendNet( bRandom, tAppearanceData )

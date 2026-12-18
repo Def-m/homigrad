@@ -16,6 +16,9 @@ net.Receive( "EasyAppearance_SendData", function( len, ply )
     -- kept apart so random appearance / invalid data can't wipe it
     local pm = istable( ply.tAppearance ) and ply.tAppearance.strPlayermodel
     ply.hg_Playermodel = isstring( pm ) and pm ~= "" and pm or nil
+    ply.hg_PlayermodelSkin = ply.hg_Playermodel and tonumber( ply.tAppearance.iPlayermodelSkin ) or 0
+    local bg = ply.hg_Playermodel and ply.tAppearance.strPlayermodelBodygroups
+    ply.hg_PlayermodelBodygroups = isstring( bg ) and string.match( bg, "^%d*$" ) and bg or ""
     --PrintTable(ply.tAppearance)
     --print(ply.bRandomAppearance)
 end)
@@ -71,41 +74,13 @@ local function ApplyPlayermodel( ply )
         return false
     end
 
-    SetCustomModel( ply, mdl )
+    SetCustomModel( ply, mdl, math.floor( ply.hg_PlayermodelSkin or 0 ), ply.hg_PlayermodelBodygroups ~= "" and ply.hg_PlayermodelBodygroups or nil )
     EasyAppearance.SendRequest( ply )
-    return true
-end
-
--- The C menu "Player Model" (playermodel_selector) pick. Returns true if it was applied.
-local function ApplySelectorModel( ply )
-    if ply:GetInfo( "hg_usecustommodel" ) ~= "true" then return false end
-    if not hg.CanUsePlayermodel( ply ) then return false end
-
-    local name = ply:GetInfo( "cl_playermodel" )
-    local mdl = player_manager.TranslatePlayerModel( name )
-
-    if hg.IsPlayermodelBlacklisted( name, mdl, ply ) then
-        ply:ChatPrint( "That playermodel is admin-only, using your normal appearance." )
-        return false
-    end
-
-    -- TranslatePlayerModel falls back to kleiner when the server doesn't know the name
-    if not mdl or ( mdl == "models/player/kleiner.mdl" and string.lower( name or "" ) ~= "kleiner" ) or not util.IsValidModel( mdl ) then
-        ply:ChatPrint( "Your playermodel (" .. tostring( name ) .. ") isn't installed on the server, using your normal appearance." )
-        return false
-    end
-
-    local groups = string.Explode( " ", ply:GetInfo( "cl_playerbodygroups" ) or "" )
-    SetCustomModel( ply, mdl, ply:GetInfoNum( "cl_playerskin", 0 ) )
-    for k = 0, ply:GetNumBodyGroups() - 1 do
-        ply:SetBodygroup( k, tonumber( groups[ k + 1 ] ) or 0 )
-    end
     return true
 end
 
 function EasyAppearance.SetAppearance( ply )
     if ApplyPlayermodel( ply ) then return end
-    if ApplySelectorModel( ply ) then return end
 
     do
         EasyAppearance.SendRequest( ply )

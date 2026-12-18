@@ -379,36 +379,8 @@ local function ToggleMenu(toggle)
 		end)
 		appearanceMenu:SetIcon("icon16/user_suit.png")
 
-		local plyModelMenu = plyMenu:AddOption("Player Model",function()
-			if hg.CanUsePlayermodel(LocalPlayer()) then
-				RunConsoleCommand("playermodel_selector")
-				surface.PlaySound("UI/buttonclickrelease.wav")
-				RunConsoleCommand("hg_usecustommodel", "true")
-			else
-				LocalPlayer():ChatPrint("<clr:red>Failed!<clr:white> Only <rainbow>:gem: Server Sponsor's<clr:white> can access this menu.\nBecome a <rainbow>:gem: Server Sponsor<clr:white> at <link:https://harrisonshomigrad.tip4serv.com/>")
-				surface.PlaySound("Friends/friend_join.wav")
-			end
+		-- the playermodel selector now lives in the Appearance menu (Playermodel tab)
 
-		end)
-		plyModelMenu:SetIcon("icon16/user_suit.png")
-
-		if hg.CanUsePlayermodel(LocalPlayer()) and LocalPlayer():GetInfo("hg_usecustommodel") == "true" then
-			local plyModelMenu = plyMenu:AddOption("Remove Custom Model",function()
-				if hg.CanUsePlayermodel(LocalPlayer()) then
-					--print( )
-					LocalPlayer():ChatPrint("<clr:green>Success!<clr:white> Your player model has been reverted to a regular citizen model, and will be applied next round.")
-					--RunConsoleCommand("cl_playermodel", "none")
-					RunConsoleCommand("hg_usecustommodel", "false")
-					surface.PlaySound("UI/buttonclickrelease.wav")
-				else
-					LocalPlayer():ChatPrint("<clr:red>Failed!<clr:white> You do not have a model assigned.")
-					surface.PlaySound("Friends/friend_join.wav")
-				end
-
-			end)
-			plyModelMenu:SetIcon("icon16/cancel.png")
-		end
-		
 		local EZarmor = LocalPlayer().EZarmor
 		if JMod.GetItemInSlot(EZarmor, "eyes") then
 			plyMenu:AddOption("Toggle Mask/Helmet Visor",function()

@@ -1,10 +1,9 @@
 "LightmappedGeneric"
 {
-	"$basetexture"	"homigrad/decals/bld5"
-	"$modelmaterial"	"homigrad/decals/bld5_model"
+	"$basetexture"	"decals\bld5"
 	"$translucent" "1"
 	"$decal" "1"
 	"$vertexcolor" "1"
 	"$vertexalpha" "1"
-	"$decalscale" "0.2"
+	"$decalscale" "0.08"
 }

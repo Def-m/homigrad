@@ -1314,45 +1314,47 @@ hook.Add("Player Think","FakeControl",function(ply,time) --управление 
 	end
 end)
 
--- Hold Ctrl while ragdolled: pull the knees up to the chest (like Z-City)
-local function CurlLeg(rag, calfName, footName, pelvisPos, up, front, side, dt)
-	local calfBone, footBone = rag:LookupBone(calfName), rag:LookupBone(footName)
-	if not calfBone or not footBone then return end
+-- Hold Ctrl while ragdolled: pull the knees up to the chest (like Z-City).
+-- Only rotates the leg pieces (no pushing them to a position), so it can't move/launch the body.
+local function RotateTo(phys, dir, dt)
+	if not IsValid(phys) then return end
 
+	local ang = phys:GetAngles()
+	local fwd = ang:Forward()          -- ValveBiped limb bones point down the limb
+	local axis = fwd:Cross(dir)
+	local len = axis:Length()
+	if len < 0.001 then return end
+
+	local deg = math.deg(math.asin(math.Clamp(len, -1, 1)))
+	if fwd:Dot(dir) < 0 then deg = 180 - deg end
+
+	local target = Angle(ang.p, ang.y, ang.r)
+	target:RotateAroundAxis(axis / len, deg)
+
+	phys:Wake()
+	phys:ComputeShadowControl({
+		secondstoarrive = 0.25,
+		pos = phys:GetPos(),
+		angle = target,
+		maxangular = 300,
+		maxangulardamp = 25,
+		maxspeed = 0,
+		maxspeeddamp = 0,
+		teleportdistance = 0,
+		deltatime = dt,
+	})
+end
+
+local function CurlLeg(rag, thighName, calfName, up, front, dt)
+	local thighBone, calfBone = rag:LookupBone(thighName), rag:LookupBone(calfName)
+	if not thighBone or not calfBone then return end
+
+	local thigh = rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(thighBone))
 	local calf = rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(calfBone))
-	local foot = rag:GetPhysicsObjectNum(rag:TranslateBoneToPhysBone(footBone))
 
-	-- calf object sits at the knee
-	if IsValid(calf) then
-		calf:Wake()
-		calf:ComputeShadowControl({
-			secondstoarrive = 0.3,
-			pos = pelvisPos + front * 15 + up * 9 + side,
-			angle = calf:GetAngles(),
-			maxangular = 0,
-			maxangulardamp = 0,
-			maxspeed = 220,
-			maxspeeddamp = 12,
-			teleportdistance = 0,
-			deltatime = dt,
-		})
-	end
-
-	-- feet tucked in under the knees, near the backside
-	if IsValid(foot) then
-		foot:Wake()
-		foot:ComputeShadowControl({
-			secondstoarrive = 0.3,
-			pos = pelvisPos + front * 9 - up * 3 + side,
-			angle = foot:GetAngles(),
-			maxangular = 0,
-			maxangulardamp = 0,
-			maxspeed = 220,
-			maxspeeddamp = 12,
-			teleportdistance = 0,
-			deltatime = dt,
-		})
-	end
+	-- thigh toward the chest, shin folded back toward the backside
+	RotateTo(thigh, (front * 0.85 + up * 0.5):GetNormalized(), dt)
+	RotateTo(calf, (front * -0.45 + up * -0.9):GetNormalized(), dt)
 end
 
 hook.Add("Player Think","hg_RagdollCurlLegs",function(ply,time)
@@ -1377,8 +1379,8 @@ hook.Add("Player Think","hg_RagdollCurlLegs",function(ply,time)
 	local front = up:Cross(right):GetNormalized()       -- belly side
 
 	local dt = FrameTime()
-	CurlLeg(rag, "ValveBiped.Bip01_L_Calf", "ValveBiped.Bip01_L_Foot", pelvisPos, up, front, right * -4, dt)
-	CurlLeg(rag, "ValveBiped.Bip01_R_Calf", "ValveBiped.Bip01_R_Foot", pelvisPos, up, front, right * 4, dt)
+	CurlLeg(rag, "ValveBiped.Bip01_L_Thigh", "ValveBiped.Bip01_L_Calf", up, front, dt)
+	CurlLeg(rag, "ValveBiped.Bip01_R_Thigh", "ValveBiped.Bip01_R_Calf", up, front, dt)
 end)
 
 hook.Add("Player Think","VelocityPlayerFallOnPlayerCheck",function(ply,time)

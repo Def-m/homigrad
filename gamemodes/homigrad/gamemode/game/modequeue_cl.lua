@@ -7,37 +7,30 @@ local queueManagerInstance
 local isMenuOpen
 
 ------------------------------------------------------------------
--- Palette (same values as Z-City's F6 menu)
+-- Palette: GMod spawn menu look, darkened (same values as HGUI in cl_hgui.lua)
 ------------------------------------------------------------------
-local COL_BG        = Color(10, 10, 19, 235)
-local COL_GRAD_R    = Color(18, 18, 18, 65)
-local COL_GRAD_D    = Color(100, 100, 100, 35)
-local COL_LINE      = Color(255, 255, 255, 25)
-local COL_LINE_HI   = Color(255, 255, 255, 70)
-local COL_ROW       = Color(0, 0, 0, 120)
-local COL_ROW_HOV   = Color(255, 255, 255, 10)
-local COL_RED       = Color(192, 0, 0, 255)
-local COL_RED_DIM   = Color(192, 0, 0, 90)
-local COL_TEXT      = Color(225, 225, 225, 255)
-local COL_TEXT_DIM  = Color(105, 105, 105, 255)
-local COL_OUTLINE   = Color(0, 0, 0, 235)
+local COL_BG        = Color(52, 54, 58, 245)
+local COL_LINE      = Color(20, 21, 24)
+local COL_LINE_HI   = Color(78, 145, 222)
+local COL_ROW       = Color(42, 44, 49)
+local COL_ROW_ALT   = Color(38, 40, 44)
+local COL_ROW_HOV   = Color(52, 56, 64)
+local COL_RED       = Color(220, 70, 70)
+local COL_TEXT      = Color(220, 222, 226)
+local COL_TEXT_DIM  = Color(150, 154, 160)
+local COL_BLUE      = Color(78, 145, 222)
 
-local gradient_l = surface.GetTextureID("vgui/gradient-l")
-local gradient_r = surface.GetTextureID("vgui/gradient-r")
-local gradient_d = surface.GetTextureID("vgui/gradient-d")
 
 local function MenuUnit(num)
 	return math.floor(num * math.min(ScrW(), ScrH()) / 1000)
 end
 
-local MENU_FONT = "Verily Serif Mono"
+local MENU_FONT = "Tahoma"
 local function CreateF6Fonts()
-	surface.CreateFont("HG_QM_Title",    {font = MENU_FONT, size = math.max(22, MenuUnit(34)), weight = 800, antialias = true})
-	surface.CreateFont("HG_QM_Big",      {font = MENU_FONT, size = math.max(20, MenuUnit(30)), weight = 200, antialias = true})
-	surface.CreateFont("HG_QM_Category", {font = MENU_FONT, size = math.max(14, MenuUnit(16)), weight = 200, antialias = true})
-	surface.CreateFont("HG_QM_Item",     {font = MENU_FONT, size = math.max(15, MenuUnit(19)), weight = 200, antialias = true})
-	surface.CreateFont("HG_QM_Small",    {font = MENU_FONT, size = math.max(12, MenuUnit(14)), weight = 200, antialias = true})
-	surface.CreateFont("HG_QM_Btn",      {font = MENU_FONT, size = math.max(13, MenuUnit(16)), weight = 200, antialias = true})
+	surface.CreateFont("HG_QM_Big",      {font = MENU_FONT, size = math.max(16, MenuUnit(20)), weight = 800, antialias = true})
+	surface.CreateFont("HG_QM_Item",     {font = MENU_FONT, size = math.max(13, MenuUnit(15)), weight = 500, antialias = true})
+	surface.CreateFont("HG_QM_Small",    {font = MENU_FONT, size = math.max(11, MenuUnit(13)), weight = 800, antialias = true})
+	surface.CreateFont("HG_QM_Btn",      {font = MENU_FONT, size = math.max(12, MenuUnit(14)), weight = 500, antialias = true})
 end
 CreateF6Fonts()
 hook.Add("OnScreenSizeChanged", "HG_F6Menu_Fonts", CreateF6Fonts)
@@ -72,193 +65,29 @@ local function ForceActive()
 end
 
 ------------------------------------------------------------------
--- Drawing helpers
+-- Drawing helpers (thin wrappers around HGUI, see lua/homigrad_scr/game/tier_0/cl_hgui.lua)
 ------------------------------------------------------------------
-local function DrawFrameBG(self, w, h)
-	draw.RoundedBox(0, 0, 0, w, h, COL_BG)
-	surface.SetDrawColor(COL_GRAD_R)
-	surface.SetTexture(gradient_r)
-	surface.DrawTexturedRect(0, 0, w, h)
-	surface.SetDrawColor(COL_BG)
-	surface.SetTexture(gradient_l)
-	surface.DrawTexturedRect(0, 0, w * 0.6, h)
-	surface.SetDrawColor(COL_GRAD_D)
-	surface.SetTexture(gradient_d)
-	surface.DrawTexturedRect(0, 0, w, h)
-	surface.SetDrawColor(COL_LINE)
-	surface.DrawOutlinedRect(0, 0, w, h, 1)
-end
-
 local function OutlinedText(text, font, x, y, col, ax, ay)
-	draw.SimpleTextOutlined(text, font, x, y, col, ax or TEXT_ALIGN_LEFT, ay or TEXT_ALIGN_CENTER, 1, COL_OUTLINE)
-end
-
-local function DrawTitle(text, sub, x, y)
-	surface.SetFont("HG_QM_Title")
-	local _, th = surface.GetTextSize(text)
-	OutlinedText(text, "HG_QM_Title", x, y, COL_TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-	if sub then
-		draw.SimpleText(sub, "HG_QM_Small", x + 2, y + th, COL_TEXT_DIM, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
-	end
-end
-
--- Typewriter reveal: unrevealed characters show as '#'
-local function Typewrite(btn, text, speed)
-	btn.TypeStart = btn.TypeStart or RealTime()
-	local shown = math.min(#text, math.floor((RealTime() - btn.TypeStart) * (speed or 30)))
-	if shown > (btn.TypeShown or 0) then
-		btn.TypeShown = shown
-		if btn.TypeSound then PlayTypeSound() end
-	end
-	if shown >= #text then return text end
-	return text:sub(1, shown) .. string.rep("#", #text - shown)
-end
-
--- Hover = flashing white/black text with inverse outline, growing underline, nudge right
-local function PaintRemText(btn, w, h, text, font, baseCol, align)
-	local hovered = btn:IsHovered() and btn:IsEnabled()
-	btn.HoverLerp = Lerp(FT(0.2), btn.HoverLerp or 0, hovered and 1 or 0)
-	local col, outline = baseCol, COL_OUTLINE
-	if hovered then
-		local v = (0.5 + 0.5 * math.sin(CurTime() * 10)) * 255
-		col = Color(v, v, v, 255)
-		outline = Color(255 - v, 255 - v, 255 - v, 255)
-	end
-	surface.SetFont(font)
-	local tw, th = surface.GetTextSize(text)
-	local x
-	if align == TEXT_ALIGN_CENTER then
-		x = w / 2 - tw / 2
-	else
-		x = MenuUnit(6) + btn.HoverLerp * MenuUnit(6)
-	end
-	draw.SimpleTextOutlined(text, font, x, h / 2, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1, outline)
-	if btn.HoverLerp > 0.01 then
-		surface.SetDrawColor(btn.UnderlineCol or color_white)
-		surface.DrawRect(x, h / 2 + th / 2, tw * btn.HoverLerp, math.max(1, MenuUnit(1)))
-	end
+	draw.SimpleText(text, font, x, y, col, ax or TEXT_ALIGN_LEFT, ay or TEXT_ALIGN_CENTER)
 end
 
 local function RemButton(parent, text, style)
-	local btn = vgui.Create("DButton", parent)
-	btn:SetText("")
-	btn.Label = text
-	btn.OnCursorEntered = function() surface.PlaySound(SND_HOVER) end
-	local border = style == "red" and COL_RED_DIM or (style == "white" and COL_LINE_HI or COL_LINE)
-	local textCol = style == "red" and COL_RED or COL_TEXT
-	btn.UnderlineCol = style == "red" and COL_RED or color_white
-	btn.Paint = function(self, w, h)
-		surface.SetDrawColor(COL_ROW)
-		surface.DrawRect(0, 0, w, h)
-		if self:IsHovered() then
-			surface.SetDrawColor(COL_ROW_HOV)
-			surface.DrawRect(0, 0, w, h)
-		end
-		surface.SetDrawColor(self:IsHovered() and (style == "red" and COL_RED or COL_LINE_HI) or border)
-		surface.DrawOutlinedRect(0, 0, w, h, 1)
-		PaintRemText(self, w, h, Typewrite(self, self.Label, 40), "HG_QM_Btn", textCol, TEXT_ALIGN_CENTER)
-		return true
-	end
-	return btn
+	local map = {red = "danger", white = "primary"}
+	return HGUI.Button(parent, text, map[style], "HG_QM_Btn")
 end
 
 local function CreateToggle(parent, getState, onClick)
-	local toggle = vgui.Create("DButton", parent)
-	toggle:SetText("")
-	toggle:SetSize(MenuUnit(46), MenuUnit(22))
-	local anim = getState() and 1 or 0
-	toggle.Paint = function(self, w, h)
-		anim = Lerp(FT(0.18), anim, getState() and 1 or 0)
-		surface.SetDrawColor(COL_ROW)
-		surface.DrawRect(0, 0, w, h)
-		surface.SetDrawColor(self:IsHovered() and COL_LINE_HI or COL_LINE)
-		surface.DrawOutlinedRect(0, 0, w, h, 1)
-		local pad = math.max(3, MenuUnit(4))
-		local ks = h - pad * 2
-		local kx = Lerp(anim, pad, w - ks - pad)
-		local g = Lerp(anim, 90, 0)
-		surface.SetDrawColor(Lerp(anim, 90, COL_RED.r), g, g, 255)
-		surface.DrawRect(kx, pad, ks, ks)
-		return true
-	end
-	toggle.OnCursorEntered = function() surface.PlaySound(SND_HOVER) end
-	toggle.DoClick = function()
-		surface.PlaySound(SND_CLICK)
-		onClick()
-	end
-	return toggle
+	local t = HGUI.Toggle(parent, getState, onClick)
+	t:SetSize(MenuUnit(22), MenuUnit(22))
+	return t
 end
 
 local function StyleScroll(scroll)
-	local bar = scroll:GetVBar()
-	bar:SetWide(math.max(4, MenuUnit(4)))
-	bar:SetHideButtons(true)
-	bar.Paint = function(self, w, h)
-		surface.SetDrawColor(0, 0, 0, 90)
-		surface.DrawRect(0, 0, w, h)
-	end
-	bar.btnGrip.Paint = function(self, w, h)
-		surface.SetDrawColor(self:IsHovered() and COL_LINE_HI or COL_LINE)
-		surface.DrawRect(0, 0, w, h)
-	end
+	HGUI.StyleScroll(scroll)
 end
 
 local function CreateCategoryBar(parent, text)
-	local bar = vgui.Create("DPanel", parent)
-	bar:Dock(TOP)
-	bar:SetTall(MenuUnit(28))
-	bar:DockMargin(0, 0, 0, MenuUnit(8))
-	bar.Paint = function(self, w, h)
-		draw.SimpleText(string.upper(text), "HG_QM_Category", 2, h / 2 - 1, COL_TEXT_DIM, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		surface.SetDrawColor(COL_LINE)
-		surface.DrawRect(0, h - 1, w, 1)
-		surface.SetDrawColor(COL_RED)
-		surface.DrawRect(0, h - 1, MenuUnit(24), 1)
-	end
-	return bar
-end
-
-local function AddCloseButton(parent, frame)
-	local btn = vgui.Create("DButton", parent)
-	btn:SetSize(MenuUnit(34), MenuUnit(34))
-	btn:Dock(RIGHT)
-	btn:DockMargin(0, MenuUnit(6), MenuUnit(4), MenuUnit(12))
-	btn:SetText("")
-	btn.Paint = function(self, w, h)
-		local col = self:IsHovered() and COL_RED or COL_TEXT
-		local m = math.floor(w * 0.3)
-		surface.SetDrawColor(COL_OUTLINE)
-		for i = -2, 2 do
-			surface.DrawLine(m, m + i, w - m, h - m + i)
-			surface.DrawLine(w - m, m + i, m, h - m + i)
-		end
-		surface.SetDrawColor(col)
-		for i = -1, 1 do
-			surface.DrawLine(m, m + i, w - m, h - m + i)
-			surface.DrawLine(w - m, m + i, m, h - m + i)
-		end
-		return true
-	end
-	btn.OnCursorEntered = function() surface.PlaySound(SND_HOVER) end
-	btn.DoClick = function()
-		surface.PlaySound(SND_RELEASE)
-		frame:Close()
-	end
-	return btn
-end
-
-local function CreateHeader(parent, frame, title, subFunc)
-	local header = vgui.Create("DPanel", parent)
-	header:Dock(TOP)
-	header:SetTall(MenuUnit(64))
-	header:DockMargin(0, 0, 0, MenuUnit(10))
-	header.Paint = function(self, w, h)
-		DrawTitle(title, subFunc and subFunc() or nil, MenuUnit(14), MenuUnit(4))
-		surface.SetDrawColor(COL_LINE)
-		surface.DrawRect(MenuUnit(14), h - 1, w - MenuUnit(28), 1)
-	end
-	AddCloseButton(header, frame)
-	return header
+	return HGUI.Header(parent, text)
 end
 
 local function MapSub()
@@ -266,29 +95,6 @@ local function MapSub()
 	local prefix = string.find(mapname, "_")
 	if prefix then mapname = string.sub(mapname, prefix + 1) end
 	return string.NiceName(mapname) .. " | " .. player.GetCount() .. " players"
-end
-
-local function MakeContent(frame, pad)
-	pad = pad or MenuUnit(10)
-	local content = vgui.Create("DPanel", frame)
-	content.Paint = nil
-	frame.PerformLayout = function(_, w, h)
-		content:SetPos(pad, pad)
-		content:SetSize(w - pad * 2, h - pad * 2)
-	end
-	return content
-end
-
-local function NewFrame(w, h)
-	local frame = vgui.Create("DFrame")
-	frame:SetSize(w, h)
-	frame:Center()
-	frame:SetTitle("")
-	frame:SetDraggable(true)
-	frame:ShowCloseButton(false)
-	frame:MakePopup()
-	frame.Paint = DrawFrameBG
-	return frame
 end
 
 local function RequestQueue(open)
@@ -300,26 +106,20 @@ end
 ------------------------------------------------------------------
 -- Queue manager
 ------------------------------------------------------------------
-local function CreateAvailableRow(parent, mode, manager)
+local function CreateAvailableRow(parent, mode, manager, index)
 	local row = vgui.Create("DPanel", parent)
-	row:SetTall(MenuUnit(46))
+	row:SetTall(MenuUnit(38))
 	row:Dock(TOP)
-	row:DockMargin(0, 0, MenuUnit(6), MenuUnit(6))
+	row:DockMargin(0, 0, MenuUnit(6), 0)
 	row:SetTooltip(mode.key)
 	row.Paint = function(self, w, h)
 		local forced = (MQ.force == mode.key)
-		surface.SetDrawColor(COL_ROW)
-		surface.DrawRect(0, 0, w, h)
-		if self:IsHovered() or self:IsChildHovered() then
-			surface.SetDrawColor(COL_ROW_HOV)
-			surface.DrawRect(0, 0, w, h)
+		HGUI.PaintRow(self, w, h, index or 1)
+		if forced then
+			surface.SetDrawColor(COL_BLUE)
+			surface.DrawRect(0, 0, math.max(2, MenuUnit(3)), h)
 		end
-		surface.SetDrawColor(forced and COL_RED or COL_LINE)
-		surface.DrawRect(0, 0, math.max(2, MenuUnit(3)), h)
-		local ds = math.max(6, MenuUnit(7))
-		surface.SetDrawColor(COL_TEXT)
-		surface.DrawRect(MenuUnit(14), h / 2 - ds / 2, ds, ds)
-		OutlinedText(GetModeName(mode.key), "HG_QM_Item", MenuUnit(30), h / 2, forced and COL_RED or COL_TEXT)
+		OutlinedText(GetModeName(mode.key), "HG_QM_Item", MenuUnit(12), h / 2, forced and COL_BLUE or COL_TEXT)
 	end
 
 	local toggle = CreateToggle(row,
@@ -333,14 +133,14 @@ local function CreateAvailableRow(parent, mode, manager)
 			manager:QueueUpdate()
 		end)
 	toggle:Dock(RIGHT)
-	local tm = math.floor((MenuUnit(46) - MenuUnit(22)) / 2)
+	local tm = math.floor((MenuUnit(38) - MenuUnit(22)) / 2)
 	toggle:DockMargin(MenuUnit(8), tm, MenuUnit(12), tm)
 	toggle:SetTooltip("Force this mode every round")
 
 	local addBtn = RemButton(row, "+ Queue")
 	addBtn:SetWide(MenuUnit(84))
 	addBtn:Dock(RIGHT)
-	addBtn:DockMargin(MenuUnit(6), MenuUnit(9), 0, MenuUnit(9))
+	addBtn:DockMargin(MenuUnit(6), MenuUnit(7), 0, MenuUnit(7))
 	addBtn.DoClick = function()
 		if #MQ.queue >= 64 then return end
 		table.insert(MQ.queue, mode.key)
@@ -362,18 +162,16 @@ end
 local function OpenQueueManager()
 	if IsValid(queueManagerInstance) then queueManagerInstance:Close() end
 
-	local ROW_H, ROW_GAP = MenuUnit(40), MenuUnit(6)
+	local ROW_H, ROW_GAP = MenuUnit(34), 0
 	local STRIDE = ROW_H + ROW_GAP
-	local frame = NewFrame(math.Clamp(ScrW() * 0.62, 900, 1280), math.Clamp(ScrH() * 0.72, 560, 780))
-	queueManagerInstance = frame
-	local content = MakeContent(frame)
-	CreateHeader(content, frame, "Game Mode Queue", function()
+	local frame, content = HGUI.Frame("Game Mode Queue", math.Clamp(ScrW() * 0.62, 900, 1280), math.Clamp(ScrH() * 0.72, 560, 780), function()
 		return ForceActive() and ("Forced: " .. GetModeName(MQ.force)) or "Drag to reorder | top row plays next"
 	end)
+	frame:SetKeyboardInputEnabled(true) -- for the search box
+	queueManagerInstance = frame
 
 	local body = vgui.Create("DPanel", content)
 	body:Dock(FILL)
-	body:DockMargin(MenuUnit(14), 0, MenuUnit(14), MenuUnit(4))
 	body.Paint = nil
 
 	local leftPanel = vgui.Create("DPanel", body)
@@ -389,11 +187,9 @@ local function OpenQueueManager()
 	searchBar:SetTall(MenuUnit(32))
 	searchBar:SetFont("HG_QM_Item")
 	searchBar.Paint = function(self, w, h)
-		surface.SetDrawColor(COL_ROW)
-		surface.DrawRect(0, 0, w, h)
-		surface.SetDrawColor(self:HasFocus() and COL_LINE_HI or COL_LINE)
-		surface.DrawRect(0, h - 1, w, 1)
-		self:DrawTextEntryText(COL_TEXT, COL_RED, COL_TEXT)
+		draw.RoundedBox(3, 0, 0, w, h, self:HasFocus() and COL_BLUE or COL_LINE)
+		draw.RoundedBox(3, 1, 1, w - 2, h - 2, COL_ROW_ALT)
+		self:DrawTextEntryText(COL_TEXT, COL_BLUE, COL_TEXT)
 		if self:GetText() == "" then
 			draw.SimpleText("Search game modes...", "HG_QM_Item", MenuUnit(6), h / 2, COL_TEXT_DIM, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
@@ -448,8 +244,9 @@ local function OpenQueueManager()
 	queueList.scroll = 0
 	queueList.scrollTarget = 0
 	queueList.Paint = function(self, w, h)
+		HGUI.Inset(w, h)
 		if #self.rows == 0 then
-			draw.SimpleText("Queue is empty, modes are picked randomly.", "HG_QM_Item", 4, MenuUnit(10), COL_TEXT_DIM, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+			draw.SimpleText("Queue is empty, modes are picked randomly.", "HG_QM_Item", MenuUnit(8), MenuUnit(10), COL_TEXT_DIM, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
 		end
 	end
 	queueList.PaintOver = function(self, w, h)
@@ -538,15 +335,12 @@ local function OpenQueueManager()
 			local forced = isNext and ForceActive()
 			local dragging = (queueList.dragging == self)
 
-			surface.SetDrawColor(COL_ROW)
-			surface.DrawRect(0, 0, w, h)
-			if dragging or self:IsHovered() or self:IsChildHovered() then
-				surface.SetDrawColor(dragging and Color(255, 255, 255, 22) or COL_ROW_HOV)
-				surface.DrawRect(0, 0, w, h)
-			end
+			HGUI.PaintRow(self, w, h, idx, dragging and Color(64, 70, 82) or nil)
 
-			surface.SetDrawColor(forced and COL_RED or (isNext and COL_TEXT or COL_LINE))
-			surface.DrawRect(0, 0, math.max(2, MenuUnit(3)), h)
+			if isNext then
+				surface.SetDrawColor(forced and COL_RED or COL_BLUE)
+				surface.DrawRect(0, 0, math.max(2, MenuUnit(3)), h)
+			end
 
 			local gx0 = MenuUnit(12)
 			if forced then
@@ -564,12 +358,12 @@ local function OpenQueueManager()
 			end
 
 			local label = isNext and (forced and "FORCE" or "NEXT") or ("#" .. idx)
-			local lcol = forced and COL_RED or (isNext and COL_TEXT or COL_TEXT_DIM)
+			local lcol = forced and COL_RED or (isNext and COL_BLUE or COL_TEXT_DIM)
 			draw.SimpleText(label, "HG_QM_Small", MenuUnit(32), h / 2, lcol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 			OutlinedText(GetModeName(modeKey), "HG_QM_Item", MenuUnit(88), h / 2, forced and COL_RED or COL_TEXT)
 
 			if dragging then
-				surface.SetDrawColor(COL_LINE_HI)
+				surface.SetDrawColor(COL_BLUE)
 				surface.DrawOutlinedRect(0, 0, w, h, 1)
 			end
 		end
@@ -630,9 +424,11 @@ local function OpenQueueManager()
 		dscroll:Clear()
 		local filter = (IsValid(searchBar) and searchBar:GetValue() or ""):lower()
 
+		local n = 0
 		for _, mode in ipairs(MQ.modes) do
 			if filter ~= "" and not string.find(GetModeName(mode.key):lower(), filter, 1, true) then continue end
-			CreateAvailableRow(dscroll, mode, self)
+			n = n + 1
+			CreateAvailableRow(dscroll, mode, self, n)
 		end
 	end
 
@@ -712,51 +508,40 @@ function HG_OpenAdminPanel()
 	if not LocalPlayer():IsAdmin() then return end
 	if IsValid(isMenuOpen) then return end
 
-	local frame = NewFrame(MenuUnit(460), 200)
-	isMenuOpen = frame
-	local content = MakeContent(frame)
-	CreateHeader(content, frame, "Admin Panel", MapSub)
+	local S = HGUI.Scale
+	local btnH, gap = S(36), S(6)
 
-	local list = vgui.Create("DPanel", content)
-	list:Dock(FILL)
-	list:DockMargin(MenuUnit(8), 0, MenuUnit(8), 0)
-	list.Paint = nil
+	local frame, body = HGUI.Frame("Admin Panel", S(360), 200, MapSub)
+	isMenuOpen = frame
+
+	HGUI.Header(body, "Round")
 
 	local buttons = {}
-	local function BigButton(text, danger)
-		local btn = vgui.Create("DButton", list)
+	local function AddButton(text, style, onClick)
+		local btn = HGUI.Button(body, text, style, "HGUI_Bold")
 		btn:Dock(TOP)
-		btn:DockMargin(0, 0, 0, MenuUnit(2))
-		btn:SetTall(MenuUnit(44))
-		btn:SetText("")
-		btn.TypeSound = true
-		btn.TypeStart = RealTime() + #buttons * 0.08
-		btn.UnderlineCol = danger and COL_RED or color_white
-		btn.OnCursorEntered = function() surface.PlaySound(SND_HOVER) end
-		btn.Paint = function(self, w, h)
-			local shown = RealTime() >= self.TypeStart and Typewrite(self, text, 25) or string.rep("#", #text)
-			PaintRemText(self, w, h, shown, "HG_QM_Big", danger and COL_RED or COL_TEXT)
-			return true
+		btn:DockMargin(0, 0, 0, gap)
+		btn:SetTall(btnH)
+		btn.DoClick = function()
+			HGUI.Click()
+			onClick()
 		end
 		buttons[#buttons + 1] = btn
 		return btn
 	end
 
-	local manageBtn = BigButton("Game Mode Queue")
-	manageBtn.DoClick = function()
-		surface.PlaySound(SND_CLICK)
+	AddButton("Game Mode Queue", nil, function()
 		RequestQueue(true)
-	end
+	end)
 
-	local endBtn = BigButton("End Round", true)
-	endBtn.DoClick = function()
-		surface.PlaySound(SND_CLICK)
+	AddButton("End Round", "danger", function()
 		net.Start("hg_admin_endround")
 		net.SendToServer()
 		frame:Close()
-	end
+	end)
 
-	frame:SetTall(MenuUnit(20) + MenuUnit(74) + #buttons * (MenuUnit(44) + MenuUnit(2)) + MenuUnit(12))
+	-- title bar + subtitle + header + buttons + padding
+	frame:SetTall(S(30) + S(8) + S(26) + S(24) + #buttons * (btnH + gap) + S(8) + S(6))
 	frame:Center()
 
 	frame.OnClose = function()

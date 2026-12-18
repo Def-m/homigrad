@@ -31,82 +31,53 @@ local OpenForgiveMenu
 OpenForgiveMenu = function(list)
 	if IsValid(forgiveMenu) then forgiveMenu:Remove() end
 
-	local rowH = Unit(38)
+	local S = HGUI.Scale
+	local rowH = S(34)
 	local count = #list
-	local w = math.min(Unit(560), ScrW() - 40)
-	local h = math.Clamp(Unit(70) + math.max(count, 2) * (rowH + Unit(5)) + Unit(16), Unit(200), Unit(460))
+	local w = math.min(S(560), ScrW() - 40)
+	local h = math.Clamp(S(80) + math.max(count, 1) * rowH + S(20), S(160), S(480))
 
-	local frame = vgui.Create("DFrame")
+	local frame, body = HGUI.Frame("Karma", w, h)
 	forgiveMenu = frame
-	frame:SetTitle("")
-	frame:SetSize(w, h)
-	frame:Center()
-	frame:ShowCloseButton(false)
-	frame:MakePopup()
-	frame:SetKeyboardInputEnabled(false)
 
-	frame.Paint = function(self, pw, ph)
-		draw.RoundedBox(0, 0, 0, pw, ph, COL_BG)
-		surface.SetDrawColor(COL_LINE)
-		surface.DrawOutlinedRect(0, 0, pw, ph, 1)
-		draw.SimpleTextOutlined("Karma", "HG_Karma_Title", Unit(14), Unit(8), COL_TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
-		surface.SetDrawColor(COL_LINE)
-		surface.DrawRect(Unit(14), Unit(48), pw - Unit(28), 1)
-		surface.SetDrawColor(COL_RED)
-		surface.DrawRect(Unit(14), Unit(48), Unit(24), 1)
-	end
-
-	local close = vgui.Create("DButton", frame)
-	close:SetSize(Unit(30), Unit(30))
-	close:SetPos(w - Unit(40), Unit(10))
-	close:SetText("")
-	close.Paint = function(self, pw, ph)
-		draw.SimpleText("X", "HG_Karma_Item", pw / 2, ph / 2, self:IsHovered() and COL_RED or COL_TEXT, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		return true
-	end
-	close.DoClick = function() frame:Remove() end
-
-	local scroll = vgui.Create("DScrollPanel", frame)
-	scroll:Dock(FILL)
-	scroll:DockMargin(Unit(8), Unit(32), Unit(8), Unit(8))
+	HGUI.Header(body, count == 0 and "This round" or "People who hurt you")
 
 	if count == 0 then
-		local empty = vgui.Create("DLabel", scroll)
-		empty:Dock(TOP)
-		empty:SetTall(Unit(60))
+		local empty = vgui.Create("DLabel", body)
+		empty:Dock(FILL)
 		empty:SetText("Nobody hurt you unfairly this round.")
-		empty:SetFont("HG_Karma_Item")
-		empty:SetTextColor(COL_TEXT_DIM)
+		empty:SetFont("HGUI_Text")
+		empty:SetTextColor(HGUI.TEXT_DIM)
 		empty:SetContentAlignment(5)
 		return
 	end
 
+	local scroll = vgui.Create("DScrollPanel", body)
+	scroll:Dock(FILL)
+	HGUI.StyleScroll(scroll)
+
+	local i = 0
 	for _, v in ipairs(list) do
 		local ply, amount = v[1], v[2]
 		if not IsValid(ply) then continue end
+		i = i + 1
+		local index = i
 
-		local but = scroll:Add("DButton")
-		but:Dock(TOP)
-		but:DockMargin(0, 0, 0, Unit(5))
-		but:SetTall(rowH)
-		but:SetText("")
-		but.Paint = function(self, pw, ph)
-			surface.SetDrawColor(COL_ROW)
-			surface.DrawRect(0, 0, pw, ph)
-			if self:IsHovered() then
-				surface.SetDrawColor(COL_ROW_HOV)
-				surface.DrawRect(0, 0, pw, ph)
-			end
-			surface.SetDrawColor(self:IsHovered() and COL_LINE_HI or COL_LINE)
-			surface.DrawRect(0, 0, math.max(2, Unit(3)), ph)
-
+		local row = scroll:Add("DPanel")
+		row:Dock(TOP)
+		row:SetTall(rowH)
+		row.Paint = function(self, pw, ph)
+			HGUI.PaintRow(self, pw, ph, index)
 			local name = IsValid(ply) and ply:Name() or "?"
-			draw.SimpleText(name .. " " .. harmText(amount) .. ".", "HG_Karma_Item", Unit(12), ph / 2, COL_TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-			draw.SimpleText("Forgive (+" .. math.Round(amount, 1) .. " karma)", "HG_Karma_Item", pw - Unit(10), ph / 2, self:IsHovered() and COL_TEXT or COL_TEXT_DIM, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-			return true
+			draw.SimpleText(name .. " " .. harmText(amount) .. ".", "HGUI_Text", S(8), ph / 2, HGUI.TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
-		but.DoClick = function()
-			surface.PlaySound("ui/buttonclick.wav")
+
+		local btn = HGUI.Button(row, "Forgive (+" .. math.Round(amount, 1) .. " karma)", "primary")
+		btn:Dock(RIGHT)
+		btn:DockMargin(0, S(5), S(6), S(5))
+		btn:SetWide(S(170))
+		btn.DoClick = function()
+			HGUI.Click()
 			net.Start("hg_karma_forgive")
 				net.WriteEntity(ply)
 			net.SendToServer()

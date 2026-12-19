@@ -44,7 +44,7 @@ end}
 local randomize = 0
 
 RTV_CountRound = RTV_CountRound or 0
-RTV_CountRoundDefault = 15
+RTV_CountRoundDefault = 25
 RTV_CountRoundMessage = 5
 
 CountRoundRandom = CountRoundRandom or 0

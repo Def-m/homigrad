@@ -1,12 +1,12 @@
---table.insert(LevelList,"riot")
+table.insert(LevelList,"riot")
 riot = {}
 riot.Name = "Riot"
 
 riot.red = {"Police",Color(55,55,150),
 	weapons = {"weapon_hands","weapon_police_bat","med_band_big","med_band_small","weapon_taser","weapon_handcuffs","weapon_radio"},
 	main_weapon = {"weapon_pepperspray","medkit","painkiller","weapon_pepperspray","medkit","painkiller","weapon_beanbag"},
-	secondary_weapon = {""},
-	models = {"models/monolithservers/mpd/male_04.mdl","models/monolithservers/mpd/male_03.mdl","models/monolithservers/mpd/male_05.mdl","models/monolithservers/mpd/male_02.mdl"}
+	-- the police models bundled with homigrad (male_02 / male_04 aren't, they showed up as errors)
+	models = {"models/monolithservers/mpd/male_01.mdl","models/monolithservers/mpd/male_03.mdl","models/monolithservers/mpd/male_04_2.mdl","models/monolithservers/mpd/male_05.mdl","models/monolithservers/mpd/male_07_2.mdl","models/monolithservers/mpd/male_08.mdl","models/monolithservers/mpd/male_09_2.mdl"}
 }
 
 
@@ -39,4 +39,4 @@ end
 
 riot.SupportCenter = true
 
-riot.NoSelectRandom = true
+riot.NoSelectRandom = false -- in the random mode pool

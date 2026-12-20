@@ -45,4 +45,4 @@ end
 
 hideandseek.SupportCenter = true
 
-hideandseek.NoSelectRandom = true
+hideandseek.NoSelectRandom = false -- in the random mode pool

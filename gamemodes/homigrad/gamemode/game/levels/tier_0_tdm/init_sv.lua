@@ -6,6 +6,7 @@ function tdm.SpawnsTwoCommand()
 end
 
 function tdm.SpawnCommand(tbl,aviable,func,funcShould)
+	aviable = aviable or {} -- maps without these spawn points
 	-- once every spawn point is taken, start reusing them (and spread people around them)
 	-- instead of piling everyone onto the map's default spawn
 	local allPoints = table.Copy(aviable or {})

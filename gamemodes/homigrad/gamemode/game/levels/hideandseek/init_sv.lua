@@ -23,24 +23,36 @@ function hideandseek.StartRoundSV(data)
 
 	players = team.GetPlayers(2)
 
-	local count = math.min(math.floor(#players / 4,1))
+	-- 1 seeker per 4 hiders, but always at least one seeker (unless someone already
+	-- forced themselves onto seekers) and always at least one hider left over.
+	-- (this used to be math.min(math.floor(x,1)) which gave 0 seekers with under 4 players,
+	-- so the round ended the instant it started)
+	local count = math.max(1, math.floor(#players / 4))
+	if #team.GetPlayers(1) > 0 then count = math.floor(#players / 4) end
+	count = math.min(count, #players - 1)
+
     for i = 1,count do
         local ply,key = table.Random(players)
+        if not ply then break end
 		players[key] = nil
 
         ply:SetTeam(1)
     end
 
+	-- hide and seek points, falling back to the normal team spawns on maps that don't have them
 	local spawnsT = ReadDataMap("spawnpoints_ss_school")
 	local spawnsCT = ReadDataMap("spawnpointshiders")
+	local fallbackT, fallbackCT = tdm.SpawnsTwoCommand()
+	if not spawnsT or #spawnsT == 0 then spawnsT = fallbackT end
+	if not spawnsCT or #spawnsCT == 0 then spawnsCT = fallbackCT end
 
 	tdm.SpawnCommand(team.GetPlayers(1),spawnsT)
 	tdm.SpawnCommand(team.GetPlayers(2),spawnsCT)
 
-	-- Find the first player in Team 1 and give them "weapon_radar"
+	-- one random seeker gets the radar
     local team1Players = team.GetPlayers(1)
     if #team1Players > 0 then
-        local firstPlayer = team1Players[1]
+        local firstPlayer = team1Players[math.random(#team1Players)]
         if IsValid(firstPlayer) and firstPlayer:IsPlayer() then
             firstPlayer:Give("weapon_radar")
             --print("[Server] Gave weapon_radar to player: " .. firstPlayer:Nick())
@@ -56,25 +68,25 @@ end
 
 function hideandseek.RoundEndCheck()
     if roundTimeStart + roundTime < CurTime() then
-		spawnsCT = tdm.SpawnsTwoCommand()
 		if not hideandseek.police then
 			hideandseek.police = true
 			PrintMessage(3,"Special Forces have arrived! Hiders can now escape through select points on the map.")
 
-			local aviable = ReadDataMap("spawnpointsct")
+			local aviable = ReadDataMap("spawnpointsct") or {}
 
-			for i,ply in pairs(tdm.GetListMul(player.GetAll(),1,function(ply) return not ply:Alive() and not ply.roleT and ply:Team() ~= 1002 end),1) do
-				ply:Spawn()
-
-                ply:SetPlayerClass("contr")
-
+			-- dead players come back as Special Forces. Team first, then spawn, so they get the
+			-- Special Forces loadout (before, they spawned as hiders and only then changed team)
+			for i,ply in pairs(tdm.GetListMul(player.GetAll(),1,function(ply) return not ply:Alive() and ply:Team() ~= 1002 end)) do
 				ply:SetTeam(3)
-				
-                --local pos,key = table.Random(aviable)
-                --if not pos then continue end
-                --if #aviable > 1 then table.remove(aviable,key) end
+				ply:Spawn()
+				ply:SetPlayerClass("contr")
 
-                --ply:SetPos(pos)
+				if #aviable > 0 then
+					local key = math.random(#aviable)
+					local point = ReadPoint(aviable[key])
+					if point then ply:SetPos(point[1]) end
+					if #aviable > 1 then table.remove(aviable,key) end
+				end
 			end
 		end
 	end
@@ -119,7 +131,8 @@ end
 function hideandseek.EndRound(winner) tdm.EndRoundMessage(winner) end
 
 function hideandseek.PlayerSpawn(ply,teamID)
-	local teamTbl = hideandseek[hideandseek.teamEncoder[teamID]]
+	local teamTbl = hideandseek[hideandseek.teamEncoder[teamID] or ""]
+	if not teamTbl then return end
 	local color = teamTbl[2]
     
     -- Forcing this over anything and everything else
@@ -163,8 +176,9 @@ function hideandseek.PlayerCanJoinTeam(ply,teamID)
 
 	if teamID == 3 then
 		if ply:IsAdmin() then
-			ply:ChatPrint("I ask for mercy")
-			ply:Spawn()
+			ply:ChatPrint("Joining Special Forces.")
+			-- spawn once the team change has gone through
+			timer.Simple(0, function() if IsValid(ply) and ply:Team() == 3 then ply:Spawn() ply:SetPlayerClass("contr") end end)
 
 			return true
 		else
@@ -178,7 +192,7 @@ function hideandseek.PlayerCanJoinTeam(ply,teamID)
 		if ply:IsAdmin() then
 			ply.hideandseekForceT = true
 
-			ply:ChatPrint("Милости прошу")
+			ply:ChatPrint("You will be a seeker next round.")
 
 			return true
 		else
@@ -191,7 +205,7 @@ function hideandseek.PlayerCanJoinTeam(ply,teamID)
 	if teamID == 2 then
 		if ply:Team() == 1 then
 			if ply:IsAdmin() then
-				ply:ChatPrint("ладно.")
+				ply:ChatPrint("Switched to hiders.")
 
 				return true
 			else

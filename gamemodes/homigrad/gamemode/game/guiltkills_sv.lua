@@ -158,6 +158,8 @@ local function GoreExplode(pos, push)
 	end
 end
 
+hg.GoreExplode = GoreExplode
+
 local function CenterPos(ply)
 	local rag = ply.FakeRagdoll
 	if IsValid(rag) then return rag:WorldSpaceCenter() end

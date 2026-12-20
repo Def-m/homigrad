@@ -5,7 +5,10 @@ COMMANDS = COMMANDS or {}
 local zombies = {
     ["npc_zombie"] = true,
     ["npc_zombie_torso"] = true,
-    ["npc_poisonzombie"] = true
+    ["npc_poisonzombie"] = true,
+    ["npc_fastzombie"] = true,
+    ["npc_fastzombie_torso"] = true,
+    ["npc_zombine"] = true,
 }
 
 local blevotasfx = {
@@ -42,7 +45,7 @@ local function ZsVirusCough(ply)
         end
         for key, obj in pairs(ents.FindInSphere(ply:GetPos(), 130)) do
 			if not (obj == ply) and obj:IsPlayer() and CanSee(ply,obj) then
-                obj.virus = obj.virus + math.random(0,3)
+                obj.virus = (obj.virus or 0) + math.random(0,3)
             end
         end
     end
@@ -50,8 +53,9 @@ end
 
 hook.Add("HomigradDamage","PlayerZombVirus",function(ply,hitGroup,dmginfo,rag,armorMul)
     --print(dmginfo:GetAttacker():GetClass())
-    if zombies[dmginfo:GetAttacker():GetClass()] then
-        ply.virus = ply.virus + math.random(1,7)
+    local att = dmginfo:GetAttacker()
+    if IsValid(att) and zombies[att:GetClass()] then
+        ply.virus = (ply.virus or 0) + math.random(1,7)
         --print("zombbeeee")
     end
 end)
@@ -111,7 +115,7 @@ COMMANDS.virus = {function(ply,args)
 	if not ply:IsAdmin() then return end
 
 	for i,fply in pairs(player.GetListByName(args[1]) or {ply}) do
-		fply.virus = fply.virus + 15
+		fply.virus = (fply.virus or 0) + 15
         ply:ChatPrint("DIE BITCH")
 	end
 end,1}
@@ -140,10 +144,13 @@ concommand.Add( "vomit", function( ply, cmd, args )
         local snd = table.Random(blevotasfx)
         ply:EmitSound(snd)
         timer.Create("Blevota"..ply:EntIndex(),0.1,15,function()
-            ply.Blood = math.Clamp(ply.Blood - 10,0,5000)
-            local ent = RagdollOwner(ply) or ply
-            local att = ent:GetAttachment(ent:LookupAttachment("eyes"))
-            BloodParticle(att.Pos - att.Ang:Up() * 2,ply:EyeAngles():Forward()*150+VectorRand(-15,15)+ply:GetVelocity())
+            if not IsValid(ply) then return end
+            ply.Blood = math.Clamp((ply.Blood or 5000) - 10,0,5000)
+            if not IsValid(ply) then return end
+            local ent = IsValid(ply.FakeRagdoll) and ply.FakeRagdoll or ply
+            local att = ent:GetAttachment(ent:LookupAttachment("eyes") or 0)
+            local pos = att and (att.Pos - att.Ang:Up() * 2) or ply:EyePos()
+            BloodParticle(pos,ply:EyeAngles():Forward()*150+VectorRand(-15,15)+ply:GetVelocity())
         end)
     else
         ply:ChatPrint("You attempt to vomit, but cannot do so.")

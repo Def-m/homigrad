@@ -14,6 +14,11 @@ K.MaxLossPerVictim = 20       -- killing an innocent costs 20 karma
 K.MaxLossPerVictimForce = 40  -- police/SWAT killing an innocent costs 40 karma
 K.MaxVictimCompensation = 30  -- most karma a victim can get back per round
 K.RegenInterval = 120         -- seconds between passive karma regen ticks
+K.PunishBanCount = 3          -- guilt punishments on one map before a ban
+K.PunishBanMinutes = 60       -- ban length
+
+-- guilt punishments per SteamID on the current map (Lua reloads on map change, which resets this)
+K.MapPunishments = K.MapPunishments or {}
 
 local cvEnabled = CreateConVar("hg_karma_enabled", "1", FCVAR_ARCHIVE, "Enable the karma system", 0, 1)
 local cvBan = CreateConVar("hg_karma_ban", "1", FCVAR_ARCHIVE, "Guilt-kill players whose karma drops to 0", 0, 1)
@@ -94,6 +99,37 @@ local function KarmaBan(ply)
 	K.UpdateScoreboard(ply)
 
 	local name = ply:Name()
+
+	-- 3 guilt punishments on the same map (until the map changes after the map vote) = 1 hour ban.
+	-- Counted by SteamID so reconnecting doesn't reset it.
+	local sid = ply:SteamID()
+	K.MapPunishments[sid] = (K.MapPunishments[sid] or 0) + 1
+	local count = K.MapPunishments[sid]
+
+	if count >= K.PunishBanCount then
+		K.MapPunishments[sid] = 0
+		local reason = "Guilt punished " .. count .. " times this map"
+
+		timer.Simple(0, function()
+			local msg = "[GUILT] " .. name .. " was punished by guilt " .. count .. " times this map and has been banned for " .. K.PunishBanMinutes .. " minutes."
+			if ULib then
+				RunConsoleCommand("ulx","tsay",":<clr:red>" .. msg)
+			else
+				PrintMessage(HUD_PRINTTALK, msg)
+			end
+
+			if ULib and ULib.addBan then
+				ULib.addBan(sid, K.PunishBanMinutes, reason, name, "Guilt")
+			elseif IsValid(ply) then
+				ply:Ban(K.PunishBanMinutes, false)
+				ply:Kick(reason)
+			end
+		end)
+
+		return
+	end
+
+	ply:ChatPrint("Guilt punishment " .. count .. "/" .. K.PunishBanCount .. " this map. At " .. K.PunishBanCount .. " you get banned for " .. K.PunishBanMinutes .. " minutes.")
 
 	-- Next tick so we're not killing them in the middle of a damage hook
 	timer.Simple(0, function()

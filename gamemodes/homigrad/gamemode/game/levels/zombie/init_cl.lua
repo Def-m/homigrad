@@ -25,7 +25,7 @@ function zombie.HUDPaint_RoundLeft(white2,time)
             playsound = false
             --surface.PlaySound("snd_jack_hmcd_disaster.mp3") Nope!
         end
-        lply:ScreenFade(SCREENFADE.IN,Color(0,0,0,220),0.5,4)
+        if hg.RoundIntroFade then hg.RoundIntroFade(lply) end
 
 
         --[[surface.SetFont("HomigradFontBig")
@@ -80,4 +80,4 @@ function zombie.PlayerClientSpawn()
 	if LocalPlayer():Team() ~= 3 then return end
 
 	showRoundInfo = CurTime() + 10
-end
+end

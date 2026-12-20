@@ -20,15 +20,15 @@ end
 
 function riot.RoundEndCheck()
 
-	if roundTimeStart + roundTime - CurTime() <= 0 then EndRound() end
+	if roundTimeStart + roundTime - CurTime() <= 0 then EndRound() return end
 
 	local TAlive = tdm.GetCountLive(team.GetPlayers(1))
 	local CTAlive = tdm.GetCountLive(team.GetPlayers(2))
 
 	if TAlive == 0 and CTAlive == 0 then EndRound() return end
 
-	if TAlive == 0 then EndRound(2) end
-	if CTAlive == 0 then EndRound(1) end
+	if TAlive == 0 then EndRound(2) return end
+	if CTAlive == 0 then EndRound(1) return end
 
 	tdm.Center()
 end
@@ -38,9 +38,15 @@ function riot.EndRound(winner) tdm.EndRoundMessage(winner) end
 function riot.PlayerInitialSpawn(ply) ply:SetTeam(math.random(1,2)) end
 
 function riot.PlayerSpawn2(ply,teamID)
-	local teamTbl = riot[riot.teamEncoder[teamID]]
+	local teamTbl = riot[riot.teamEncoder[teamID] or ""]
+	if not teamTbl then return end
 	local color = teamTbl[2]
-	ply:SetModel(teamTbl.models[math.random(#teamTbl.models)])
+
+	local mdl = teamTbl.models[math.random(#teamTbl.models)]
+	if hg.SetClassModel then hg.SetClassModel(ply, mdl) else ply:SetModel(mdl) end -- falls back if the model is missing
+	ply:SetSubMaterial() -- no leftover citizen clothes on the team models
+	ply:SetSkin(0)
+	ply:SetBodyGroups("000000000")
 
     ply:SetPlayerColor(color:ToVector())
 
@@ -60,13 +66,11 @@ function riot.PlayerSpawn2(ply,teamID)
 		end
 	end
 
-	if roundStarter then
-		ply.allowFlashlights = false
-	end
+	ply.allowFlashlights = false
 end
 
 function riot.PlayerCanJoinTeam(ply,teamID)
-    if teamID == 3 then ply:ChatPrint("Иди нахуй") return false end
+    if teamID == 3 then ply:ChatPrint("You can't spectate this mode, pick Police or Rioters.") return false end
 end
 
 local common = {"food_lays","weapon_pipe","weapon_bat","medkit","food_monster","food_fishcan","food_spongebob_home"}

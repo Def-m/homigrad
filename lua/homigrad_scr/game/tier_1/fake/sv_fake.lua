@@ -742,7 +742,9 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 
 		local matrix = self:GetBoneMatrix(bone)
 
-		phys:SetMass(CustomWeight[rag:GetModel()] or IdealMassPlayer[rag:GetBoneName(bone)] or 65)
+		-- bones that aren't standard ValveBiped body bones (extra physics bones on custom models:
+		-- coats, hair, armor bits...) used to get 65 each, which made those ragdolls super heavy
+		phys:SetMass(CustomWeight[rag:GetModel()] or IdealMassPlayer[rag:GetBoneName(bone)] or 3)
 		phys:SetVelocity(vel)
 
 		if phys_bone and phys_bone == physNum then
@@ -762,6 +764,24 @@ function PlayerMeta:CreateRagdoll(attacker, dmginfo, force)
 		phys:SetDamping(0,2)
 
 		phys:Wake()
+	end
+
+	-- custom models with odd physics: keep the whole ragdoll around a normal body weight
+	if not CustomWeight[rag:GetModel()] then
+		local total = 0
+		for i = 0, rag:GetPhysicsObjectCount() - 1 do
+			local p = rag:GetPhysicsObjectNum(i)
+			if IsValid(p) then total = total + p:GetMass() end
+		end
+
+		local maxTotal = 120 -- a standard ragdoll is ~95
+		if total > maxTotal then
+			local scale = maxTotal / total
+			for i = 0, rag:GetPhysicsObjectCount() - 1 do
+				local p = rag:GetPhysicsObjectNum(i)
+				if IsValid(p) then p:SetMass(math.max(p:GetMass() * scale, 0.5)) end
+			end
+		end
 	end
 
 	rag:SetNWString("Nickname",self:GetNWString("CustomName",false) or self:Name())
@@ -1415,4 +1435,4 @@ hook.Add("Player Think","holdentity",function(ply,time)
 	--[[if IsValid(ply.holdEntity) then
 
 	end--]]
-end)
+end)

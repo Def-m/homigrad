@@ -1,4 +1,4 @@
---table.insert(LevelList,"gravteam")
+table.insert(LevelList,"gravteam")
 gravteam = {}
 gravteam.Name = "Gravity Gun Gambit (TDM)"
 
@@ -41,4 +41,4 @@ function gravteam.StartRound()
 end
 gravteam.RoundRandomDefalut = 2
 gravteam.SupportCenter = true
-gravteam.NoSelectRandom = true
+gravteam.NoSelectRandom = false -- in the random mode pool

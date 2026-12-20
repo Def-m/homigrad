@@ -7,6 +7,11 @@ local validUserGroup = {
     servermanager = true,
 }
 
+-- admins and above (anyone ULX counts as admin) always get the spawn menu and context menu
+local function IsStaffBuilder(ply)
+    return IsValid(ply) and (ply:IsAdmin() or validUserGroup[ply:GetUserGroup()] == true)
+end
+
 if SERVER then
     COMMANDS.accessspawn = {function(ply,args)
         --SetGlobalBool("AccessSpawn",tonumber(args[1]) > 0)
@@ -15,6 +20,8 @@ if SERVER then
     end}
 
     local function CanUseSpawnMenu(ply,class)
+        if IsStaffBuilder(ply) then return true end
+
         local func = TableRound().CanUseSpawnMenu
         func = func and func(ply,class)
         if func ~= nil then return func end
@@ -54,7 +61,7 @@ else
     --local admin_menu = CreateClientConVar("hg_admin_menu","1",true,false,"enable admin menu",0,1)
     local function CanUseSpawnMenu()
         local ply = LocalPlayer()
-        if validUserGroup[ply:GetUserGroup()] and ply:Team() ~= TEAM_SPECTATOR or GetConVar("sv_construct"):GetBool() then return true else return false end
+        if IsStaffBuilder(ply) or GetConVar("sv_construct"):GetBool() then return true else return false end
 
         local func = TableRound().CanUseSpawnMenu
         func = func and func(LocalPlayer())
@@ -67,4 +74,4 @@ else
     hook.Add("ContextMenuOpen", "hide_spawnmenu",CanUseSpawnMenu)
     hook.Add("SpawnMenuOpen", "hide_spawnmenu",CanUseSpawnMenu)
 end
-end
+end

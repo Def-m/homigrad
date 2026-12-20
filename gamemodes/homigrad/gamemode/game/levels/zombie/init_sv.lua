@@ -11,12 +11,16 @@ function zombie.StartRoundSV(data)
 
     local players = team.GetPlayers(1)
 
+	-- survivor spawns, falling back to the normal team spawns on maps without hider points
 	local spawnsT = ReadDataMap("spawnpointshiders")
-	local spawnsCT = ReadDataMap("spawnpointshiders")
+	if not spawnsT or #spawnsT == 0 then spawnsT = ReadDataMap("spawnpointst") end
+	if (not spawnsT or #spawnsT == 0) and homicide and homicide.Spawns then spawnsT = homicide.Spawns() end
 
 	tdm.SpawnCommand(team.GetPlayers(1),spawnsT)
 
 	zombie.police = false
+	zombie.SpawnZombieTime = nil
+	zombie.ZombieSpawns = nil -- re-read for this map/round
 
 	return {roundTimeLoot = roundTimeLoot}
 end
@@ -31,52 +35,135 @@ local zombies = {
 	--"npc_headcrab_black",--racism
 }
 
+zombie.MaxZombiesBase = 8      -- zombies alive at once with 1 survivor
+zombie.MaxZombiesPerPlayer = 3 -- extra per living survivor
+zombie.MaxZombiesCap = 40      -- never more than this
+zombie.ZombieMinDist = 500     -- don't spawn zombies right on top of someone
+
+local function CountZombies()
+	local n = 0
+	for _, class in ipairs(zombies) do n = n + #ents.FindByClass(class) end
+	return n
+end
+
+local function TooCloseToSurvivor(pos)
+	for _, ply in ipairs(PlayersAlive()) do
+		if ply:GetPos():DistToSqr(pos) < zombie.ZombieMinDist * zombie.ZombieMinDist then return true end
+	end
+	return false
+end
+
+-- Places zombies can come from. (This used to call hg.RandomSpawns, which doesn't exist in
+-- homigrad - it's a Z-City function - so the mode errored every tick and no zombies spawned.)
+local function GetZombieSpawns()
+	local list = {}
+
+	-- best: random spots on the navmesh (zombies need it to walk around anyway)
+	if navmesh and navmesh.IsLoaded and navmesh.IsLoaded() then
+		local areas = navmesh.GetAllNavAreas()
+		for i = 1, math.min(#areas, 300) do
+			local area = areas[math.random(#areas)]
+			if IsValid(area) and not area:IsUnderwater() and area:GetSizeX() > 24 and area:GetSizeY() > 24 then
+				list[#list + 1] = area:GetRandomPoint()
+			end
+		end
+	end
+
+	-- otherwise: every spawn point the map / homigrad knows about
+	if #list < 10 then
+		for _, name in ipairs({"spawnpointst", "spawnpointsct", "dm", "spawnpointshiders", "spawnpoints_ss_school"}) do
+			for _, p in ipairs(ReadDataMap(name) or {}) do
+				local point = ReadPoint(p)
+				if point and point[1] then list[#list + 1] = point[1] end
+			end
+		end
+
+		for _, class in ipairs({"info_player_start", "info_player_deathmatch", "info_player_combine", "info_player_rebel", "info_player_counterterrorist", "info_player_terrorist"}) do
+			for _, ent in ipairs(ents.FindByClass(class)) do list[#list + 1] = ent:GetPos() end
+		end
+	end
+
+	return list
+end
+
+local function SpawnZombie()
+	local players = PlayersAlive()
+	if #players == 0 then return end
+
+	if not zombie.ZombieSpawns or #zombie.ZombieSpawns == 0 then zombie.ZombieSpawns = GetZombieSpawns() end
+	local spots = zombie.ZombieSpawns
+	if #spots == 0 then return end
+
+	-- a few tries to find a spot away from survivors
+	-- a few tries to find a spot away from survivors; on small maps take the farthest one tried
+	local pos, bestPos, bestDist = nil, nil, -1
+	for i = 1, 8 do
+		local p = spots[math.random(#spots)]
+		p = isvector(p) and p or (istable(p) and p[1]) or nil
+		if p then
+			if not TooCloseToSurvivor(p) then pos = p break end
+			local near = math.huge
+			for _, ply in ipairs(players) do near = math.min(near, ply:GetPos():DistToSqr(p)) end
+			if near > bestDist then bestDist, bestPos = near, p end
+		end
+	end
+	pos = pos or (bestDist > 200 * 200 and bestPos) or nil
+	if not pos then return end
+
+	local npc = ents.Create(zombies[math.random(#zombies)])
+	if not IsValid(npc) then return end
+
+	npc:SetPos(pos + Vector(0, 0, 8))
+
+	local tr = util.TraceHull({start = pos + Vector(0, 0, 8), endpos = pos + Vector(0, 0, 8), mins = Vector(-16, -16, 0), maxs = Vector(16, 16, 72), mask = MASK_NPCSOLID})
+	if tr.StartSolid or tr.Hit then npc:Remove() return end
+
+	npc:Spawn()
+	npc:Activate()
+
+	local ply = players[math.random(#players)]
+	npc:SetEnemy(ply)
+	npc:UpdateEnemyMemory(ply, ply:GetPos())
+end
+
 function zombie.RoundEndCheck()
     if roundTimeStart + roundTime < CurTime() then
 		if not zombie.police then
 			zombie.police = true
-			PrintMessage(3,"Survivors can now escape through select points on the map.")
+			PrintMessage(3,"National Guards have arrived! Survivors can now escape through select points on the map.")
 
-			local aviable = ReadDataMap("spawnpointsct")
+			local aviable = ReadDataMap("spawnpointsct") or {}
 
-			for i,ply in pairs(tdm.GetListMul(player.GetAll(),1,function(ply) return not ply:Alive() and not ply.roleT and ply:Team() ~= 1002 end),1) do
+			-- dead players come back as National Guards: team first, then spawn, so they get the
+			-- National Guard loadout (before, they spawned as survivors and only then switched)
+			for i,ply in pairs(tdm.GetListMul(player.GetAll(),1,function(ply) return not ply:Alive() and ply:Team() ~= 1002 end)) do
+				ply:SetTeam(2)
 				ply:Spawn()
-
                 ply:SetPlayerClass("contr")
 
-				ply:SetTeam(2)
+				if #aviable > 0 then
+					local key = math.random(#aviable)
+					local point = ReadPoint(aviable[key])
+					if point then ply:SetPos(point[1]) end
+					if #aviable > 1 then table.remove(aviable,key) end
+				end
 			end
 		end
 	end
-	
-	local zombies_spawnpoints = hg.RandomSpawns()
 
+	-- zombies: one every 0.5s after the first 10 seconds, up to a cap based on survivors alive
+	-- (before there was no cap, so they piled up forever and lagged the server)
 	zombie.SpawnZombieTime = zombie.SpawnZombieTime or CurTime()
 
 	if ((roundTimeStart + 10) < CurTime()) and (zombie.SpawnZombieTime < CurTime()) then
 		zombie.SpawnZombieTime = CurTime() + 0.5
 
-		local players = PlayersAlive()
+		local alive = tdm.GetCountLive(team.GetPlayers(1))
+		local cap = math.min(zombie.MaxZombiesBase + zombie.MaxZombiesPerPlayer * math.max(alive - 1, 0), zombie.MaxZombiesCap)
 
-		local pos = zombies_spawnpoints[math.random(#zombies_spawnpoints)]
-
-		local zombie = ents.Create(zombies[math.random(#zombies)])
-
-		local tr = {}
-		tr.start = pos
-		tr.endpos = pos
-		tr.filter = zombie
-		tr.mask = MASK_SOLID_BRUSHONLY
-
-		if not util.TraceEntityHull(tr, zombie).Hit then
-			zombie:SetPos(pos)
-			zombie:Spawn()
-			local ply = players[math.random(#players)]
-			zombie:SetEnemy(ply)
-			zombie:UpdateEnemyMemory(ply, ply:GetPos())
-		end
+		if alive > 0 and CountZombies() < cap then SpawnZombie() end
 	end
-	
+
 	local CTAlive,CTExit = 0,0
 
 	local OAlive = 0
@@ -85,7 +172,7 @@ function zombie.RoundEndCheck()
 		if ply.exit then CTExit = CTExit + 1 return false end
 	end)
 
-	local list = ReadDataMap("spawnpoints_ss_exit")
+	local list = ReadDataMap("spawnpoints_ss_exit") or {}
 
 	if zombie.police then
 		for i,ply in pairs(team.GetPlayers(1)) do
@@ -117,8 +204,10 @@ function zombie.EndRound(winner)
 end
 
 function zombie.PlayerSpawn2(ply,teamID)
-	local teamTbl = zombie[zombie.teamEncoder[teamID]]
+	local teamTbl = zombie[zombie.teamEncoder[teamID] or ""]
+	if not teamTbl then return end
 	local color = teamTbl[2]
+	ply.exit = false
 
 	-- Set the player's model to the custom model if available, otherwise use a random team model
     local customModel = GetPlayerModelBySteamID(ply:SteamID())
@@ -156,7 +245,8 @@ function zombie.PlayerInitialSpawn(ply) ply:SetTeam(2) end
 function zombie.PlayerCanJoinTeam(ply,teamID)
 	if teamID == 2 then
 		if ply:IsAdmin() then
-			ply:Spawn()
+			-- spawn once the team change has gone through
+			timer.Simple(0, function() if IsValid(ply) and ply:Team() == 2 then ply:Spawn() ply:SetPlayerClass("contr") end end)
 
 			return true
 		else
@@ -202,7 +292,7 @@ function zombie.GuiltLogic(ply,att,dmgInfo)
 	if att.isContr and ply:Team() == 1 then return dmgInfo:GetDamage() * 3 end
 end
 
-zombie.NoSelectRandom = true
+zombie.NoSelectRandom = false -- in the random mode pool
 
 hook.Add( "Think", "NPCAutoSeekPlayer", function()
 	if roundActiveName ~= "zombie" then return end

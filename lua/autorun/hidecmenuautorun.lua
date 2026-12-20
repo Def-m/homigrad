@@ -43,7 +43,7 @@ if (CLIENT) then
 
 		local bShouldShow = true
 
-		if !LocalPlayer():IsSuperAdmin() && GetConVar("CMenuOptions"):GetBool() then
+		if !LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
 			bShouldShow = false
 		end
 
@@ -149,7 +149,7 @@ if (CLIENT) then
 
 		if ( IsValid( g_ContextMenu ) && !g_ContextMenu:IsVisible()) then
 			g_ContextMenu:Open()
-	        if LocalPlayer():IsSuperAdmin() && GetConVar("CMenuOptions"):GetBool() then
+	        if LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
 			    menubar.ParentTo( g_ContextMenu )
 	        end
 		end
@@ -185,7 +185,7 @@ if (CLIENT) then
 
 		hook.Run( "ContextMenuCreated", g_ContextMenu )
 
-		if LocalPlayer():IsSuperAdmin() && GetConVar("CMenuOptions"):GetBool() then
+		if LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
 
 			local IconLayout = g_ContextMenu:Add( "DIconLayout" )
 			IconLayout:SetBorder( 8 )
@@ -276,7 +276,7 @@ if (CLIENT) then
 	
 			hook.Run( "ContextMenuCreated", g_ContextMenu )
 	
-			if LocalPlayer():IsSuperAdmin() && GetConVar("CMenuOptions"):GetBool() then
+			if LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
 	
 				local IconLayout = g_ContextMenu:Add( "DIconLayout" )
 				IconLayout:SetBorder( 8 )
@@ -342,8 +342,23 @@ if (CLIENT) then
 
 end)
 
+-- the context menu decides admin/not-admin when it gets built, which can be before the
+-- server has told us our ULX rank; rebuild it once the rank shows up / changes
+if CLIENT then
+	local builtFor = false -- assume it was built as non-admin; admins get one rebuild
+	timer.Create( "hidecmenu_rankcheck", 2, 0, function()
+		local ply = LocalPlayer()
+		if not IsValid( ply ) then return end
+		local isAdmin = ply:IsAdmin()
+		if builtFor ~= isAdmin then
+			builtFor = isAdmin
+			RunConsoleCommand( "spawnmenu_reload" )
+		end
+	end )
+end
+
 hook.Add( "CanProperty", "hidecmenu_hideproperties", function( ply, property, ent )
 	if !ply:IsAdmin() then return false end
 end )
 
-end
+end

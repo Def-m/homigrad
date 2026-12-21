@@ -2,10 +2,9 @@ table.insert(LevelList,"hideandseek")
 hideandseek = {}
 hideandseek.Name = "Hide and Seek"
 
-hideandseek.red = {"Seekers",Color(255,55,55),
+hideandseek.red = {"Seekers",Color(200,20,20),
     weapons = {"weapon_radio","weapon_gurkha","weapon_hands","med_band_big","med_band_small","medkit","painkiller"},
-    main_weapon = {"weapon_m3super","weapon_remington870","weapon_xm1014"},
-    secondary_weapon = {"weapon_p220","weapon_mateba","weapon_glock"},
+    -- seekers get an AR + Beretta (3 spare mags each) and a grenade, see init_sv.lua
     models = tdm.models
 }
 

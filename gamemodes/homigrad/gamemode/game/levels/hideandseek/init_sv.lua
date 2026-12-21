@@ -1,6 +1,7 @@
 include("../../playermodelmanager_sv.lua")
 
 function hideandseek.StartRoundSV(data)
+	if hg.SendExitPoints then hg.SendExitPoints() end
     tdm.RemoveItems()
 
 	tdm.DirectOtherTeam(1,2)
@@ -99,7 +100,7 @@ function hideandseek.RoundEndCheck()
 		if ply.exit then CTExit = CTExit + 1 return false end
 	end)
 
-	local list = ReadDataMap("spawnpoints_ss_exit")
+	local list = hg.ExitPoints or {} -- map exits, or the National Guard / Special Forces spawns
 
 	if hideandseek.police then
 		for i,ply in pairs(team.GetPlayers(2)) do
@@ -135,15 +136,40 @@ function hideandseek.PlayerSpawn(ply,teamID)
 	if not teamTbl then return end
 	local color = teamTbl[2]
     
-    -- Forcing this over anything and everything else
-    EasyAppearance.SetAppearance(ply) -- Force this first
+    ply:SetColor(color_white) -- tint from a previous seeker life
+
+    if teamID == 1 then
+        -- Seekers: one red uniform look instead of everyone's own clothes
+        local models = teamTbl.models or tdm.models
+        ply:SetModel(models[math.random(#models)])
+        ply:SetSubMaterial()
+        ply:SetSkin(0)
+        ply:SetBodyGroups("000000000")
+        if hg.Appearance and hg.Appearance.Clear then hg.Appearance.Clear(ply) end
+        -- plain citizen clothes take the player color, so the clothes come out red (not the skin)
+    else
+        -- Forcing this over anything and everything else
+        EasyAppearance.SetAppearance(ply) -- Force this first
+    end
 
     ply:SetPlayerColor(color:ToVector())
 
 	for i,weapon in pairs(teamTbl.weapons) do ply:Give(weapon) end
 
-	tdm.GiveSwep(ply,teamTbl.main_weapon,teamID == 1 and 16 or 4)
-	tdm.GiveSwep(ply,teamTbl.secondary_weapon,teamID == 1 and 8 or 2)
+	if teamID == 1 then
+		-- Seekers: AR + Beretta with 3 spare mags each, and a grenade
+		for _, class in ipairs({"weapon_ar15", "weapon_beretta"}) do
+			local wep = ply:Give(class)
+			if IsValid(wep) then
+				wep:SetClip1(wep:GetMaxClip1())
+				ply:GiveAmmo(wep:GetMaxClip1() * 3, wep:GetPrimaryAmmoType(), true)
+			end
+		end
+		ply:Give("weapon_hg_f1")
+	else
+		tdm.GiveSwep(ply,teamTbl.main_weapon,4)
+		tdm.GiveSwep(ply,teamTbl.secondary_weapon,2)
+	end
 
 	if math.random(1,4) == 4 then ply:Give("weapon_per4ik") end
 	if math.random(1,8) == 8 then ply:Give("adrenaline") end
@@ -161,8 +187,14 @@ function hideandseek.PlayerSpawn(ply,teamID)
 	if math.random(1,5) == 5 then ply:Give("weapon_bat") end
 
     if teamID == 1 then
-        JMod.EZ_Equip_Armor(ply,"Medium-Helmet",color)
-        JMod.EZ_Equip_Armor(ply,"Light-Vest",color)
+        local red = Color(200,30,30)
+        JMod.EZ_Equip_Armor(ply,"Medium-Helmet",red)
+        JMod.EZ_Equip_Armor(ply,"Light-Vest",red)
+
+        -- keep the red clothes if something resets the player color right after spawning
+        timer.Simple(0.5, function()
+            if IsValid(ply) and ply:Team() == 1 then ply:SetPlayerColor(color:ToVector()) end
+        end)
 	elseif teamID == 2 then
 		ply:SetPlayerColor(Color(math.random(160),math.random(160),math.random(160)):ToVector())
     end

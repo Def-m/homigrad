@@ -65,11 +65,10 @@ function hideandseek.HUDPaint_RoundLeft(white2,time)
 
 
 	if lply:Team() == 3 or lply:Team() == 2 or not lply:Alive() and hideandseek.police and time < 0 then
-		local list = SpawnPointsList.spawnpoints_ss_exit
-		--local list = ReadDataMap("spawnpoints_ss_exit")
-		if list then
-			for i,point in pairs(list[3]) do
-				point = ReadPoint(point)
+		-- map exits, or where the National Guard / Special Forces spawn (sent by the server)
+		local list = hg.ExitPoints
+		if list and #list > 0 then
+			for i,point in ipairs(list) do
 				local pos = point[1]:ToScreen()
 				draw.SimpleText("EXIT","ChatFont",pos.x,pos.y,green,TEXT_ALIGN_CENTER)
 			end
@@ -85,4 +84,4 @@ function hideandseek.PlayerClientSpawn()
 	if LocalPlayer():Team() ~= 3 then return end
 
 	showRoundInfo = CurTime() + 10
-end
+end

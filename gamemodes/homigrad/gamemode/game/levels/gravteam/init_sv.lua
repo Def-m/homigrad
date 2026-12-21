@@ -85,7 +85,7 @@ function gravteam.PlayerDeath(ply,inf,att) return false end
 -------------------------------------------------------------------------------
 
 gravteam.MaxProps = 3
-gravteam.PropCooldown = 1
+gravteam.PropCooldown = 2 -- seconds between prop spawns
 
 local PROPS = {
 	"models/props_c17/oildrum001.mdl",

@@ -1,6 +1,7 @@
 include("../../playermodelmanager_sv.lua")
 
 function zombie.StartRoundSV(data)
+	if hg.SendExitPoints then hg.SendExitPoints() end
     tdm.RemoveItems()
 
 	tdm.DirectOtherTeam(2,1)
@@ -172,7 +173,7 @@ function zombie.RoundEndCheck()
 		if ply.exit then CTExit = CTExit + 1 return false end
 	end)
 
-	local list = ReadDataMap("spawnpoints_ss_exit") or {}
+	local list = hg.ExitPoints or {} -- map exits, or the National Guard / Special Forces spawns
 
 	if zombie.police then
 		for i,ply in pairs(team.GetPlayers(1)) do

@@ -1,4 +1,5 @@
 function gravteam.StartRoundSV()
+	if hg.UnfreezeMapProps then hg.UnfreezeMapProps() end -- loose props for the gravity gun
 	tdm.RemoveItems()
 
 	roundTimeStart = CurTime()

@@ -9,6 +9,7 @@ local plyMeta = FindMetaTable("Player")
 
 function plyMeta:ZCTools_GetAccess(bSAdmin)
 	if bSAdmin then return self:IsSuperAdmin() end
+	if hg and hg.IsAdminPlus then return hg.IsAdminPlus(self) end
 	return self:IsAdmin()
 end
 

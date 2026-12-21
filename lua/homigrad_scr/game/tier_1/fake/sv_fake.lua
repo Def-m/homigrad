@@ -1389,7 +1389,11 @@ end)
 hook.Add("PlayerUse","nouseinfake",function(ply,ent)
 	local class = ent:GetClass()
 
-	if class == "prop_physics" or class=="prop_physics_multiplayer" or class == "func_physbox" then
+	local wep = ply:GetActiveWeapon()
+	local gravgun = IsValid(wep) and wep:GetClass() == "weapon_physcannon"
+
+	-- heavy props can't be picked up by hand, but the gravity gun is allowed to
+	if not gravgun and (class == "prop_physics" or class=="prop_physics_multiplayer" or class == "func_physbox") then
 		local PhysObj = ent:GetPhysicsObject()
 		if PhysObj and PhysObj.GetMass and PhysObj:GetMass() > 14 then return false end
 	end

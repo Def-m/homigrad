@@ -9,7 +9,9 @@ local validUserGroup = {
 
 -- admins and above (anyone ULX counts as admin) always get the spawn menu and context menu
 local function IsStaffBuilder(ply)
-    return IsValid(ply) and (ply:IsAdmin() or validUserGroup[ply:GetUserGroup()] == true)
+    if not IsValid(ply) then return false end
+    if hg and hg.IsAdminPlus and hg.IsAdminPlus(ply) then return true end
+    return ply:IsAdmin() or validUserGroup[ply:GetUserGroup()] == true
 end
 
 if SERVER then
@@ -26,7 +28,8 @@ if SERVER then
         func = func and func(ply,class)
         if func ~= nil then return func end
 
-        if validUserGroup[ply:GetUserGroup()] and ply:Team() ~= TEAM_SPECTATOR or GetGlobalBool("AccessSpawn") or GetConVar("sv_construct"):GetBool() then return true end
+        local construct = GetConVar("sv_construct")
+        if validUserGroup[ply:GetUserGroup()] and ply:Team() ~= TEAM_SPECTATOR or GetGlobalBool("AccessSpawn") or (construct and construct:GetBool()) then return true end
 
         if not validUserGroup[ply:GetUserGroup()] then 
             ply:Kick("You do not have access to these tools.")  
@@ -61,7 +64,8 @@ else
     --local admin_menu = CreateClientConVar("hg_admin_menu","1",true,false,"enable admin menu",0,1)
     local function CanUseSpawnMenu()
         local ply = LocalPlayer()
-        if IsStaffBuilder(ply) or GetConVar("sv_construct"):GetBool() then return true else return false end
+        local construct = GetConVar("sv_construct")
+        if IsStaffBuilder(ply) or (construct and construct:GetBool()) then return true else return false end
 
         local func = TableRound().CanUseSpawnMenu
         func = func and func(LocalPlayer())

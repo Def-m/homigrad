@@ -1,4 +1,5 @@
 function gravdm.StartRoundSV()
+	if hg.UnfreezeMapProps then hg.UnfreezeMapProps() end -- loose props for the gravity gun
     tdm.RemoveItems()
 
 	roundTimeStart = CurTime()
@@ -85,4 +86,4 @@ util.AddNetworkString("gravdm die")
 function gravdm.PlayerDeath()
     net.Start("gravdm die")
     net.Broadcast()
-end
+end

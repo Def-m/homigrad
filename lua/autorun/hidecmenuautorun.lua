@@ -43,7 +43,7 @@ if (CLIENT) then
 
 		local bShouldShow = true
 
-		if !LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
+		if !(hg and hg.IsAdminPlus and hg.IsAdminPlus(LocalPlayer()) or LocalPlayer():IsAdmin()) && GetConVar("CMenuOptions"):GetBool() then
 			bShouldShow = false
 		end
 
@@ -149,7 +149,7 @@ if (CLIENT) then
 
 		if ( IsValid( g_ContextMenu ) && !g_ContextMenu:IsVisible()) then
 			g_ContextMenu:Open()
-	        if LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
+	        if (hg and hg.IsAdminPlus and hg.IsAdminPlus(LocalPlayer()) or LocalPlayer():IsAdmin()) && GetConVar("CMenuOptions"):GetBool() then
 			    menubar.ParentTo( g_ContextMenu )
 	        end
 		end
@@ -185,7 +185,7 @@ if (CLIENT) then
 
 		hook.Run( "ContextMenuCreated", g_ContextMenu )
 
-		if LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
+		if (hg and hg.IsAdminPlus and hg.IsAdminPlus(LocalPlayer()) or LocalPlayer():IsAdmin()) && GetConVar("CMenuOptions"):GetBool() then
 
 			local IconLayout = g_ContextMenu:Add( "DIconLayout" )
 			IconLayout:SetBorder( 8 )
@@ -276,7 +276,7 @@ if (CLIENT) then
 	
 			hook.Run( "ContextMenuCreated", g_ContextMenu )
 	
-			if LocalPlayer():IsAdmin() && GetConVar("CMenuOptions"):GetBool() then
+			if (hg and hg.IsAdminPlus and hg.IsAdminPlus(LocalPlayer()) or LocalPlayer():IsAdmin()) && GetConVar("CMenuOptions"):GetBool() then
 	
 				local IconLayout = g_ContextMenu:Add( "DIconLayout" )
 				IconLayout:SetBorder( 8 )
@@ -349,7 +349,7 @@ if CLIENT then
 	timer.Create( "hidecmenu_rankcheck", 2, 0, function()
 		local ply = LocalPlayer()
 		if not IsValid( ply ) then return end
-		local isAdmin = ply:IsAdmin()
+		local isAdmin = (hg and hg.IsAdminPlus and hg.IsAdminPlus(ply)) or ply:IsAdmin()
 		if builtFor ~= isAdmin then
 			builtFor = isAdmin
 			RunConsoleCommand( "spawnmenu_reload" )
@@ -358,7 +358,7 @@ if CLIENT then
 end
 
 hook.Add( "CanProperty", "hidecmenu_hideproperties", function( ply, property, ent )
-	if !ply:IsAdmin() then return false end
+	if !((hg and hg.IsAdminPlus and hg.IsAdminPlus(ply)) or ply:IsAdmin()) then return false end
 end )
 
 end

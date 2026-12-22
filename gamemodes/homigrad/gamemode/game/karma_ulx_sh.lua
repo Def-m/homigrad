@@ -22,7 +22,7 @@ end
 
 local addkarma = ulx.command(CATEGORY, "ulx addkarma", ulx.addkarma, "!addkarma")
 addkarma:addParam{type = ULib.cmds.PlayersArg}
-addkarma:addParam{type = ULib.cmds.NumArg, min = -120, max = 120, default = 10, hint = "karma", ULib.cmds.round}
+addkarma:addParam{type = ULib.cmds.NumArg, min = -1000, max = 1000, default = 100, hint = "karma", ULib.cmds.round}
 addkarma:defaultAccess(ULib.ACCESS_ADMIN)
 addkarma:help("Adds karma to player(s). Use a negative number to remove karma.")
 
@@ -42,9 +42,9 @@ end
 
 local setkarma = ulx.command(CATEGORY, "ulx setkarma", ulx.setkarma, "!setkarma")
 setkarma:addParam{type = ULib.cmds.PlayersArg}
-setkarma:addParam{type = ULib.cmds.NumArg, min = 0, max = 120, default = 100, hint = "karma", ULib.cmds.round}
+setkarma:addParam{type = ULib.cmds.NumArg, min = 0, max = 1000, default = 1000, hint = "karma", ULib.cmds.round}
 setkarma:defaultAccess(ULib.ACCESS_ADMIN)
-setkarma:help("Sets player(s) karma (0-120).")
+setkarma:help("Sets player(s) karma (0-1000).")
 
 end
 

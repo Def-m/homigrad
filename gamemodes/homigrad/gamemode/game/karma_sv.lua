@@ -1,27 +1,27 @@
--- Karma system (modelled on Chudmorse / Z-City's guilt + karma)
--- Karma: 0..120, starts at 100, saved per player. Wrongful damage (as decided by homigrad's
--- GuiltLogic) costs karma, victims get some back, players can forgive, karma slowly regenerates,
--- and hitting 0 karma gets you a random guilt kill (guiltkills_sv.lua).
--- Karma IS guilt: the scoreboard "Guilt" column shows this number.
+-- Karma system (modelled on Chudmorse / Z-City's karma)
+-- Karma: 0..1000, everyone starts at 1000, saved per player and carried across rounds and maps.
+-- Wrongful damage (as decided by homigrad's GuiltLogic in guilt_sv.lua) costs karma, victims get
+-- some back, players can forgive, karma slowly regenerates, and hitting 0 karma KICKS you.
+--
+-- Guilt % is separate (guilt_sv.lua): it resets every round and gives a guilt kill at 100%.
 
 hg = hg or {}
 hg.Karma = hg.Karma or {}
 local K = hg.Karma
 
-K.Max = 120
-K.Default = 100
-K.MaxLossPerVictim = 20       -- killing an innocent costs 20 karma
-K.MaxLossPerVictimForce = 40  -- police/SWAT killing an innocent costs 40 karma
-K.MaxVictimCompensation = 30  -- most karma a victim can get back per round
-K.RegenInterval = 120         -- seconds between passive karma regen ticks
-K.PunishBanCount = 3          -- guilt punishments on one map before a ban
-K.PunishBanMinutes = 60       -- ban length
-
--- guilt punishments per SteamID on the current map (Lua reloads on map change, which resets this)
-K.MapPunishments = K.MapPunishments or {}
+K.Max = 1000
+K.Default = 1000
+K.MaxLossPerVictim = 100       -- killing an innocent costs 100 karma
+K.MaxLossPerVictimForce = 200  -- police/SWAT killing an innocent costs 200 karma
+K.MaxVictimCompensation = 150  -- most karma a victim can get back per round
+K.RegenInterval = 120          -- seconds between passive karma regen ticks
+K.RegenBase = 5                -- karma per regen tick (clean rounds raise it up to 2x)
+K.LowWarning = 350             -- warn on spawn below this
 
 local cvEnabled = CreateConVar("hg_karma_enabled", "1", FCVAR_ARCHIVE, "Enable the karma system", 0, 1)
-local cvBan = CreateConVar("hg_karma_ban", "1", FCVAR_ARCHIVE, "Guilt-kill players whose karma drops to 0", 0, 1)
+local cvKick = CreateConVar("hg_karma_kick", "1", FCVAR_ARCHIVE, "Kick players whose karma drops to 0", 0, 1)
+local cvKickReset = CreateConVar("hg_karma_kick_reset", "500", FCVAR_ARCHIVE, "Karma a kicked player comes back with", 1, 1000)
+local cvKickAdmins = CreateConVar("hg_karma_kick_admins", "0", FCVAR_ARCHIVE, "Also kick admins when they hit 0 karma", 0, 1)
 
 util.AddNetworkString("hg_karma_forgive_menu")
 util.AddNetworkString("hg_karma_forgive")
@@ -38,7 +38,9 @@ local function IsAdm(ply) return IsValid(ply) and ply:IsAdmin() end
 -- Storage
 -------------------------------------------------------------------------------
 
-local PDATA_KEY = "hg_karma"
+-- New key for the 1000 scale, so everyone starts fresh at 1000
+-- (the old 0-120 values under "hg_karma" are ignored)
+local PDATA_KEY = "hg_karma1000"
 
 function K.Get(ply)
 	return ply.Karma or K.Default
@@ -64,7 +66,7 @@ hook.Add("PlayerInitialSpawn", "hg_karma_load", function(ply)
 	local saved = tonumber(ply:GetPData(PDATA_KEY, K.Default)) or K.Default
 	K.Set(ply, saved)
 	K.UpdateScoreboard(ply)
-	ply.KarmaGain = 0.75
+	ply.KarmaGain = 1
 end)
 
 hook.Add("PlayerDisconnected", "hg_karma_save", function(ply)
@@ -76,78 +78,42 @@ hook.Add("ShutDown", "hg_karma_save", function()
 end)
 
 -------------------------------------------------------------------------------
--- Karma loss
+-- Hitting 0: kick
 -------------------------------------------------------------------------------
 
--- Hitting 0: instead of a kick/ban you die with a random guilt kill (guiltkills_sv.lua)
-local cvReset = CreateConVar("hg_karma_punish_reset", "50", FCVAR_ARCHIVE, "Karma you get back after the guilt kill at 0", 1, 120)
-local cvPunishAdmins = CreateConVar("hg_karma_punish_admins", "1", FCVAR_ARCHIVE, "Also guilt-kill admins when they hit 0", 0, 1)
-
-local function KarmaBan(ply)
-	if not cvBan:GetBool() then
-		ply:ChatPrint("Your guilt hit 0. (Not punished: hg_karma_ban is 0.)")
+local function KarmaKick(ply)
+	if not cvKick:GetBool() then
+		ply:ChatPrint("Your karma hit 0. (Not kicked: hg_karma_kick is 0.)")
 		return
 	end
 
-	if IsAdm(ply) and not cvPunishAdmins:GetBool() then
-		ply:ChatPrint("Your guilt hit 0. (Not punished: you're an admin and hg_karma_punish_admins is 0.)")
+	if IsAdm(ply) and not cvKickAdmins:GetBool() then
+		ply:ChatPrint("Your karma hit 0. (Not kicked: you're an admin and hg_karma_kick_admins is 0.)")
 		return
 	end
 
-	-- Back up a bit so the next hit doesn't instantly kill them again
-	K.Set(ply, cvReset:GetFloat(), true)
+	-- Come back with some karma so they don't get kicked again on their first mistake
+	K.Set(ply, cvKickReset:GetFloat(), true)
 	K.UpdateScoreboard(ply)
 
 	local name = ply:Name()
 
-	-- 3 guilt punishments on the same map (until the map changes after the map vote) = 1 hour ban.
-	-- Counted by SteamID so reconnecting doesn't reset it.
-	local sid = ply:SteamID()
-	K.MapPunishments[sid] = (K.MapPunishments[sid] or 0) + 1
-	local count = K.MapPunishments[sid]
-
-	if count >= K.PunishBanCount then
-		K.MapPunishments[sid] = 0
-		local reason = "Guilt punished " .. count .. " times this map"
-
-		timer.Simple(0, function()
-			local msg = "[GUILT] " .. name .. " was punished by guilt " .. count .. " times this map and has been banned for " .. K.PunishBanMinutes .. " minutes."
-			if ULib then
-				RunConsoleCommand("ulx","tsay",":<clr:red>" .. msg)
-			else
-				PrintMessage(HUD_PRINTTALK, msg)
-			end
-
-			if ULib and ULib.addBan then
-				ULib.addBan(sid, K.PunishBanMinutes, reason, name, "Guilt")
-			elseif IsValid(ply) then
-				ply:Ban(K.PunishBanMinutes, false)
-				ply:Kick(reason)
-			end
-		end)
-
-		return
-	end
-
-	ply:ChatPrint("Guilt punishment " .. count .. "/" .. K.PunishBanCount .. " this map. At " .. K.PunishBanCount .. " you get banned for " .. K.PunishBanMinutes .. " minutes.")
-
-	-- Next tick so we're not killing them in the middle of a damage hook
+	-- Next tick so we're not kicking them in the middle of a damage hook
 	timer.Simple(0, function()
-		if not IsValid(ply) or not ply:Alive() or ply.GuiltPunishing then return end
-
-		local killName = hg.GuiltPunish and hg.GuiltPunish(ply)
-		if not killName then
-			ply:Kill()
-			killName = "Slay"
-		end
-
+		local msg = "[KARMA] " .. name .. " was kicked for having 0 karma."
 		if ULib then
-			RunConsoleCommand("ulx","tsay",":<clr:red>[GUILT] " .. name .. " hit 0 guilt. Punishment: " .. killName)
+			RunConsoleCommand("ulx","tsay",":<clr:red>" .. msg)
 		else
-			PrintMessage(HUD_PRINTTALK, "[GUILT] " .. name .. " hit 0 guilt. Punishment: " .. killName)
+			PrintMessage(HUD_PRINTTALK, msg)
 		end
+
+		if IsValid(ply) then ply:Kick("Your karma hit 0. Stop hurting innocent players.") end
 	end)
 end
+
+-------------------------------------------------------------------------------
+-- Karma loss
+-------------------------------------------------------------------------------
 
 -- Called from GuiltLogic whenever damage counts as wrongful
 hook.Add("HG_GuiltAdded", "hg_karma", function(att, victim, guiltAdd, dmgInfo, isShove)
@@ -192,7 +158,7 @@ hook.Add("HG_GuiltAdded", "hg_karma", function(att, victim, guiltAdd, dmgInfo, i
 	local new = K.Get(att) - loss + ret
 	K.Set(att, new)
 
-	if new <= 0 then KarmaBan(att) end
+	if new <= 0 then KarmaKick(att) end
 end)
 
 -------------------------------------------------------------------------------
@@ -203,9 +169,9 @@ hook.Add("HomigradStartRound", "hg_karma", function()
 	for _, ply in player.Iterator() do
 		-- Clean round (no karma lost) speeds up regen, like Z-City
 		if (K.RoundHarm[ply] or 0) <= 0 then
-			ply.KarmaGain = math.Clamp((ply.KarmaGain or 0.75) + 0.25, 0.75, 1.5)
+			ply.KarmaGain = math.Clamp((ply.KarmaGain or 1) + 0.25, 1, 2)
 		else
-			ply.KarmaGain = 0.75
+			ply.KarmaGain = 1
 		end
 
 		K.UpdateScoreboard(ply)
@@ -218,24 +184,25 @@ hook.Add("HomigradStartRound", "hg_karma", function()
 	K.RoundHarm = {}
 end)
 
-hook.Add("Player Think", "hg_karma_regen", function(ply)
-	if (ply.KarmaRegenNext or 0) > CurTime() then return end
-	ply.KarmaRegenNext = CurTime() + K.RegenInterval
+-- Own timer (not the shared "Player Think" hook) so other hooks erroring can't stop regen
+timer.Create("hg_karma_regen", K.RegenInterval, 0, function()
+	if not cvEnabled:GetBool() then return end
 
-	if not cvEnabled:GetBool() or not ply.Karma then return end
-
-	local k = K.Get(ply)
-	K.Set(ply, k + (k >= 100 and 0.1 or (ply.KarmaGain or 0.75)))
+	for _, ply in player.Iterator() do
+		if ply.Karma and ply.Karma < K.Max then
+			K.Set(ply, ply.Karma + K.RegenBase * (ply.KarmaGain or 1))
+		end
+	end
 end)
 
 hook.Add("PlayerSpawn", "hg_karma_msg", function(ply)
 	if PLYSPAWN_OVERRIDE or not cvEnabled:GetBool() or not ply.Karma then return end
 
 	local k = math.Round(K.Get(ply))
-	ply:ChatPrint("Your current karma is " .. k)
+	ply:ChatPrint("Your karma is " .. k .. "/" .. K.Max)
 
-	if k < 35 then
-		ply:ChatPrint("Your karma is low. Stop hurting innocent players or you will be killed at 0.")
+	if k < K.LowWarning then
+		ply:ChatPrint("Your karma is low. Stop hurting innocent players or you will be kicked at 0.")
 	end
 end)
 
@@ -274,7 +241,10 @@ net.Receive("hg_karma_forgive", function(len, ply)
 	K.Done[ply][att] = 0
 	K.RoundHarm[att] = math.max((K.RoundHarm[att] or 0) - amount, 0)
 
-	att:ChatPrint(ply:Name() .. " has forgiven you. You got back " .. math.Round(amount, 1) .. " karma.")
+	-- Forgiving also takes back the guilt % they got for hurting you (guilt_sv.lua)
+	if hg.GuiltForgive then hg.GuiltForgive(att, ply) end
+
+	att:ChatPrint(ply:Name() .. " has forgiven you. You got back " .. math.Round(amount) .. " karma and the guilt for it.")
 	ply:ChatPrint("You forgave " .. att:Name() .. ".")
 
 	SendForgiveMenu(ply)
@@ -288,13 +258,14 @@ net.Receive("hg_karma_get", function(len, ply)
 	if not IsAdm(ply) then return end
 
 	local list = {}
-	for _, p in player.Iterator() do list[#list + 1] = {p:Name(), K.Get(p)} end
+	for _, p in player.Iterator() do list[#list + 1] = {p:Name(), K.Get(p), hg.GuiltGet and hg.GuiltGet(p) or 0} end
 
 	net.Start("hg_karma_get")
 		net.WriteUInt(#list, 8)
 		for _, v in ipairs(list) do
 			net.WriteString(v[1])
 			net.WriteFloat(v[2])
+			net.WriteFloat(v[3])
 		end
 	net.Send(ply)
 end)
@@ -317,12 +288,12 @@ end)
 COMMANDS.karma = {function(ply, args)
 	if args[1] and ply:IsAdmin() then
 		for _, p in pairs(player.GetListByName(args[1]) or {}) do
-			ply:ChatPrint(p:Name() .. "'s karma is " .. math.Round(K.Get(p), 1))
+			ply:ChatPrint(p:Name() .. "'s karma is " .. math.Round(K.Get(p)) .. "/" .. K.Max)
 		end
 		return
 	end
 
-	ply:ChatPrint("Your karma is " .. math.Round(K.Get(ply), 1))
+	ply:ChatPrint("Your karma is " .. math.Round(K.Get(ply)) .. "/" .. K.Max)
 end, 0}
 
 -- !addkarma / !setkarma are ULX commands (karma_ulx_sh.lua), so they show up in the ULX menu

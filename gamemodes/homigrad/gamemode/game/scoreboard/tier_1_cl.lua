@@ -148,6 +148,7 @@ local function ToggleScoreboard(toggle)
 			draw.SimpleText("Chudigrad","HomigradFontLarge",w / 2,h / 2,Color(155,155,165,50),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			--draw.SimpleText("HOMIGRADED","HomigradFontLarge",w / 2,h / 2,Color(155,155,165,5),TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			
+			draw.SimpleText("Karma","HomigradFont",w - 500,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			draw.SimpleText("Guilt","HomigradFont",w - 400,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			draw.SimpleText("Role","HomigradFont",w - 300,15,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 			--draw.SimpleText("Дни Часы Минуты","HomigradFont",w - 300,20,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
@@ -343,10 +344,15 @@ local function ToggleScoreboard(toggle)
 				-- 	draw.SimpleText(mTime,"HomigradFont",w - 300 + 15,h / 2,white,TEXT_ALIGN_LEFT,TEXT_ALIGN_CENTER)
 				-- end
 				
-				-- Guilt (karma_sv.lua), live: starts at 100, drops when you hurt innocents, 0 = guilt kill
-				local guilt = math.Round(ply:GetNWFloat("Karma",100))
-				local guiltColor = guilt >= 90 and colorGreen or guilt >= 50 and Color(225,205,55) or colorRed
-				draw.SimpleText(guilt,"HomigradFont",w - 400,h / 2,guiltColor,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+				-- Karma (karma_sv.lua): 1000 max, carried across rounds, 0 = kick
+				local karma = math.Round(ply:GetNWFloat("Karma",1000))
+				local karmaColor = karma >= 750 and colorGreen or karma >= 350 and Color(225,205,55) or colorRed
+				draw.SimpleText(karma,"HomigradFont",w - 500,h / 2,karmaColor,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
+
+				-- Guilt % (guilt_sv.lua): resets every round, 100% = guilt kill
+				local guilt = math.Round(ply:GetNWFloat("Guilt",0))
+				local guiltColor = guilt < 35 and colorGreen or guilt < 70 and Color(225,205,55) or colorRed
+				draw.SimpleText(guilt .. "%","HomigradFont",w - 400,h / 2,guiltColor,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 
 				draw.SimpleText(ply:Ping(),"HomigradFont",w - 200,h / 2,white,TEXT_ALIGN_CENTER,TEXT_ALIGN_CENTER)
 

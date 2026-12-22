@@ -16,11 +16,12 @@ end
 surface.CreateFont("HG_Karma_Title", {font = "Verily Serif Mono", size = math.max(20, Unit(30)), weight = 800, antialias = true})
 surface.CreateFont("HG_Karma_Item", {font = "Verily Serif Mono", size = math.max(14, Unit(17)), weight = 200, antialias = true})
 
+-- amount is karma lost (an innocent kill costs 100, 200 for police)
 local function harmText(amount)
-	if amount >= 25 then return "killed you"
-	elseif amount >= 15 then return "basically killed you"
-	elseif amount >= 6 then return "seriously injured you"
-	elseif amount >= 3 then return "mildly injured you"
+	if amount >= 95 then return "killed you"
+	elseif amount >= 60 then return "basically killed you"
+	elseif amount >= 30 then return "seriously injured you"
+	elseif amount >= 15 then return "mildly injured you"
 	end
 	return "damaged you a bit"
 end
@@ -72,7 +73,7 @@ OpenForgiveMenu = function(list)
 			draw.SimpleText(name .. " " .. harmText(amount) .. ".", "HGUI_Text", S(8), ph / 2, HGUI.TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 
-		local btn = HGUI.Button(row, "Forgive (-" .. math.Round(amount, 1) .. " guilt)", "primary")
+		local btn = HGUI.Button(row, "Forgive (+" .. math.Round(amount) .. " karma)", "primary")
 		btn:Dock(RIGHT)
 		btn:DockMargin(0, S(5), S(6), S(5))
 		btn:SetWide(S(170))
@@ -133,7 +134,7 @@ hook.Add("HUDPaint", "hg_karma_prompt", function()
 	end
 end)
 
--- Admin: print everyone's live karma to console
+-- Admin: print everyone's live karma and guilt to console
 concommand.Add("hg_getkarma", function()
 	if not LocalPlayer():IsAdmin() then return end
 	net.Start("hg_karma_get")
@@ -141,10 +142,11 @@ concommand.Add("hg_getkarma", function()
 end)
 
 net.Receive("hg_karma_get", function()
-	local text = "\nPlayers karma:\n"
+	local text = "\nPlayers karma / guilt:\n"
 	for i = 1, net.ReadUInt(8) do
-		text = text .. "\t" .. net.ReadString() .. "'s karma is " .. math.Round(net.ReadFloat(), 2) .. "\n"
+		local name, karma, guilt = net.ReadString(), net.ReadFloat(), net.ReadFloat()
+		text = text .. "\t" .. name .. "\tkarma " .. math.Round(karma) .. "/1000\tguilt " .. math.Round(guilt) .. "%\n"
 	end
 	MsgC(color_white, text)
-	chat.AddText(COL_RED, "[Guilt] ", COL_TEXT, "Printed everyone's karma to console.")
+	chat.AddText(COL_RED, "[Karma] ", COL_TEXT, "Printed everyone's karma and guilt to console.")
 end)

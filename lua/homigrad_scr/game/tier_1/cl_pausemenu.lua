@@ -193,6 +193,66 @@ local SettingsCategories = {
 			end
 		end},
 	}},
+
+	{name = "UI", items = {
+		{name = "Field of View", desc = "How wide your view is. Higher shows more around you. Changes apply right away.", build = function(body, scale)
+			local cv = GetConVar("hg_fov")
+			local minFOV, maxFOV, defFOV = 70, 120, 120
+
+			local row = vgui.Create("DPanel", body)
+			row:Dock(TOP)
+			row:SetTall(math.Round(32 * scale))
+			row.Paint = function(s, w, h)
+				surface.SetDrawColor(GM_BORDER)
+				surface.DrawOutlinedRect(0, 0, w, h, 1)
+				surface.SetDrawColor((s:IsHovered() or s:IsChildHovered()) and Color(52, 56, 64) or GM_ROW)
+				surface.DrawRect(1, 1, w - 2, h - 2)
+			end
+
+			local reset = GMButton(row, "Reset", function() end)
+			reset:Dock(RIGHT)
+			reset:DockMargin(4, 5, 6, 5)
+			reset:SetWide(math.Round(50 * scale))
+			reset:SetTooltip("Reset to " .. defFOV)
+
+			local slider = vgui.Create("DNumSlider", row)
+			slider:Dock(FILL)
+			slider:DockMargin(8, 0, 4, 0)
+			slider:SetText("FOV")
+			slider:SetMin(minFOV)
+			slider:SetMax(maxFOV)
+			slider:SetDecimals(0)
+			slider:SetValue(cv and cv:GetInt() or defFOV)
+			slider.Label:SetFont("HGPM_Derma")
+			slider.Label:SetTextColor(GM_TEXT)
+			slider.TextArea:SetFont("HGPM_DermaBold")
+			slider.TextArea:SetTextColor(GM_TEXT)
+			slider.TextArea:SetWide(math.Round(36 * scale))
+			slider.Slider.Knob:SetSize(math.Round(10 * scale), math.Round(18 * scale))
+			slider.Slider.Knob.Paint = function(s, w, h)
+				draw.RoundedBox(2, 0, 0, w, h, s:IsHovered() and Color(255, 210, 90) or Color(200, 165, 40))
+			end
+			slider.Slider.Paint = function(s, w, h)
+				local frac = (slider:GetValue() - minFOV) / (maxFOV - minFOV)
+				draw.RoundedBox(2, 0, h / 2 - 2, w, 4, GM_BORDER)
+				draw.RoundedBox(2, 0, h / 2 - 2, w * frac, 4, Color(200, 165, 40))
+			end
+			slider.OnValueChanged = function(s, val)
+				val = math.Clamp(math.Round(val), minFOV, maxFOV)
+				if cv and cv:GetInt() ~= val then RunConsoleCommand("hg_fov", tostring(val)) end
+			end
+
+			reset.DoClick = function() Click() slider:SetValue(defFOV) end
+
+			local hint = vgui.Create("DLabel", body)
+			hint:Dock(TOP)
+			hint:DockMargin(0, 6, 0, 0)
+			hint:SetFont("HGPM_Derma")
+			hint:SetTextColor(GM_TEXT_DIM)
+			hint:SetText(minFOV .. " to " .. maxFOV .. ". Same as typing hg_fov in the console.")
+			hint:SizeToContentsY()
+		end},
+	}},
 }
 
 function Pages.Settings(page)
